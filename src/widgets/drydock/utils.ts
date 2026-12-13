@@ -6,7 +6,7 @@ export const drydockContainerSchema = z.object({
 	name: z.string(),
 	displayName: z.string().optional(),
 	watcher: z.string().optional(),
-	agent: z.string().optional(),
+	agent: z.string().nullish(),
 	updateAvailable: z.boolean().nullish(),
 	updateKind: z
 		.object({
