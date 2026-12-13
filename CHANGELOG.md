@@ -1,3 +1,10 @@
+## [1.5.1](https://github.com/ceski23/cyber-dashboard/compare/v1.5.0...v1.5.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **drydock:** accept null agent in API response ([4f95b11](https://github.com/ceski23/cyber-dashboard/commit/4f95b1150a3ea63f262e50bef97dafed7360e8bb))
+
 # [1.5.0](https://github.com/ceski23/cyber-dashboard/compare/v1.4.0...v1.5.0) (2026-10-15)
 
 
