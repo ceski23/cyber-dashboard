@@ -1,3 +1,10 @@
+## [1.5.2](https://github.com/ceski23/cyber-dashboard/compare/v1.5.1...v1.5.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **drydock:** classify up-to-date containers correctly ([6040e1b](https://github.com/ceski23/cyber-dashboard/commit/6040e1b31d771dddc560d29921d36f204e58f40f))
+
 ## [1.5.1](https://github.com/ceski23/cyber-dashboard/compare/v1.5.0...v1.5.1) (2026-12-13)
 
 
