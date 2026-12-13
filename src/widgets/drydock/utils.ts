@@ -29,8 +29,9 @@ export type DrydockContainer = z.infer<typeof drydockContainerSchema>
 
 export const getRowStatus = (container: DrydockContainer): 'upToDate' | 'update' | 'unknown' | 'error' => {
 	if (container.error != null) return 'error'
-	if (container.updateAvailable == null || container.updateKind?.kind === 'unknown') return 'unknown'
-	return container.updateAvailable ? 'update' : 'upToDate'
+	if (container.updateAvailable === true) return 'update'
+	if (container.updateAvailable === false) return 'upToDate'
+	return 'unknown'
 }
 
 export const getUpdateType = (container: DrydockContainer) => {
