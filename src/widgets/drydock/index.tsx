@@ -105,10 +105,10 @@ export const drydockWidget = defineWidget({
 					.with({ status: 'pending' }, () => (
 						<>
 							<Stat.Row
-								columns={4}
+								columns={2}
 								className={styles.statsRow}
 							>
-								{Array.from({ length: 4 }, (_, skeletonIdx) => (
+								{Array.from({ length: 2 }, (_, skeletonIdx) => (
 									<Skeleton
 										key={skeletonIdx}
 										height={60}
@@ -140,19 +140,11 @@ export const drydockWidget = defineWidget({
 					.otherwise(({ data }) => (
 						<>
 							<Stat.Row
-								columns={4}
+								columns={2}
 								className={styles.statsRow}
 							>
 								<Stat.Item
-									value={String(data.metrics.monitored)}
-									label="Monitored"
-								/>
-								<Stat.Item
-									value={String(data.metrics.upToDate)}
-									label="Up to date"
-								/>
-								<Stat.Item
-									value={String(data.metrics.updates)}
+									value={`${data.metrics.updates}/${data.metrics.monitored}`}
 									label="Updates"
 								/>
 								<Stat.Item
