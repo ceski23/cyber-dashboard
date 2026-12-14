@@ -1,3 +1,10 @@
+# [1.6.0](https://github.com/ceski23/cyber-dashboard/compare/v1.5.2...v1.6.0) (2026-12-14)
+
+
+### Features
+
+* **drydock:** consolidate stats items ([a20992b](https://github.com/ceski23/cyber-dashboard/commit/a20992b607e6027bd3f4b767ab7d3f6b47c3a927))
+
 ## [1.5.2](https://github.com/ceski23/cyber-dashboard/compare/v1.5.1...v1.5.2) (2026-12-13)
 
 
