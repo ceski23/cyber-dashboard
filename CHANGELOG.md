@@ -1,3 +1,10 @@
+# [1.7.0](https://github.com/ceski23/cyber-dashboard/compare/v1.6.0...v1.7.0) (2026-12-15)
+
+
+### Features
+
+* **drydock:** add containers icons to widget and group by severity ([c8f44a3](https://github.com/ceski23/cyber-dashboard/commit/c8f44a3e4f75bebce6c547d16ad6ece13214fc0d))
+
 # [1.6.0](https://github.com/ceski23/cyber-dashboard/compare/v1.5.2...v1.6.0) (2026-12-14)
 
 
