@@ -9,7 +9,7 @@ import { defineConfig } from 'vite-plus'
 
 const config = defineConfig({
 	staged: {
-		'*': 'vp check',
+		'*': 'vp check --no-error-on-unmatched-pattern',
 	},
 	fmt: {
 		arrowParens: 'avoid',
