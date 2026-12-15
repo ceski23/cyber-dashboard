@@ -29,7 +29,7 @@ const config = defineConfig({
 		ignorePatterns: ['src/routeTree.gen.ts', '.output', 'CHANGELOG.md'],
 		sortImports: {
 			newlinesBetween: false,
-			groups: [['side_effect'], ['builtin'], ['external'], ['internal'], ['parent'], ['sibling'], ['index']],
+			groups: [['side_effect'], ['builtin'], ['internal'], ['external'], ['parent'], ['sibling'], ['index']],
 		},
 		sortPackageJson: false,
 	},

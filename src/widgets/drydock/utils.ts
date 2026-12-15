@@ -1,3 +1,4 @@
+import { groupBy } from 'es-toolkit'
 import { match, P } from 'ts-pattern'
 import { z } from 'zod'
 
@@ -5,6 +6,7 @@ export const drydockContainerSchema = z.object({
 	id: z.string(),
 	name: z.string(),
 	displayName: z.string().optional(),
+	displayIcon: z.string().optional(),
 	watcher: z.string().optional(),
 	agent: z.string().nullish(),
 	updateAvailable: z.boolean().nullish(),
@@ -26,6 +28,28 @@ export const drydockResponseSchema = z.union([
 ])
 
 export type DrydockContainer = z.infer<typeof drydockContainerSchema>
+
+const SELFHST_ICONS_URL = 'https://cdn.jsdelivr.net/gh/selfhst/icons/webp'
+const HOMARR_ICONS_URL = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg'
+const SIMPLE_ICONS_URL = 'https://cdn.jsdelivr.net/npm/simple-icons@16.21.0/icons'
+
+export const getContainerIconUrl = (displayIcon: string | undefined): string | null => {
+	const icon = displayIcon?.trim()
+	if (icon == null || icon.length === 0) return null
+	if (/^https?:\/\//i.test(icon)) return icon
+
+	const providerMatch = icon.match(/^(sh|hl|si)[:-](.+)$/i)
+	if (!providerMatch) return null
+
+	const provider = providerMatch[1].toLowerCase()
+	const slug = encodeURIComponent(providerMatch[2].trim())
+
+	return match(provider)
+		.with('sh', () => `${SELFHST_ICONS_URL}/${slug}.webp`)
+		.with('hl', () => `${HOMARR_ICONS_URL}/${slug}.svg`)
+		.with('si', () => `${SIMPLE_ICONS_URL}/${slug}.svg`)
+		.otherwise(() => null)
+}
 
 export const getRowStatus = (container: DrydockContainer): 'upToDate' | 'update' | 'unknown' | 'error' => {
 	if (container.error != null) return 'error'
@@ -65,6 +89,38 @@ export const sortBySeverity = (containers: DrydockContainer[]) =>
 		const rightName = (right.displayName ?? '').trim() || right.name
 		return leftName.localeCompare(rightName)
 	})
+
+const GROUP_LABELS = {
+	major: 'Major',
+	minor: 'Minor',
+	patch: 'Patch',
+	digest: 'Digest',
+	other: 'Other',
+	unresolved: 'Unknown / errors',
+	upToDate: 'Up to date',
+} as const
+
+type ContainerGroupKey = keyof typeof GROUP_LABELS
+
+const GROUP_ORDER: ContainerGroupKey[] = ['major', 'minor', 'patch', 'digest', 'other', 'unresolved', 'upToDate']
+
+const getContainerGroup = (container: DrydockContainer): ContainerGroupKey => {
+	if (container.error != null) return 'unresolved'
+
+	const updateType = getUpdateType(container)
+	if (updateType != null) return updateType
+
+	return getRowStatus(container) === 'unknown' ? 'unresolved' : 'upToDate'
+}
+
+export const groupContainersBySeverity = (containers: DrydockContainer[]) => {
+	const groups = groupBy(containers, getContainerGroup)
+
+	return GROUP_ORDER.flatMap(key => {
+		const group = groups[key]
+		return group != null ? [{ key, label: GROUP_LABELS[key], containers: group }] : []
+	})
+}
 
 export const getMetrics = (containers: DrydockContainer[]) => ({
 	monitored: containers.length,

@@ -8,16 +8,41 @@ import { Stat } from '#components/stat'
 import { StyledTooltip } from '#components/tooltip'
 import { vars } from '#theme.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCwIcon } from 'lucide-react'
+import { ContainerIcon, RefreshCwIcon } from 'lucide-react'
+import { Fragment, useState } from 'react'
 import { match } from 'ts-pattern'
 import { styles } from '../cup/style.css'
 import { defineWidget } from '../helpers'
 import { drydockDataQuery, refreshDrydockData, type DrydockQueryError } from './data'
 import { drydockOptions } from './schema'
 import * as rowStyles from './style.css'
-import { getRowStatus, getUpdateType } from './utils'
+import { getContainerIconUrl, getUpdateType, groupContainersBySeverity } from './utils'
 
 const DRYDOCK_ICON_URL = 'https://cdn.jsdelivr.net/gh/selfhst/icons/webp/drydock.webp'
+
+const ContainerRowIcon = ({ iconUrl }: { iconUrl: string | null }) => {
+	const [failedUrl, setFailedUrl] = useState<string | null>(null)
+
+	if (iconUrl == null || failedUrl === iconUrl) {
+		return (
+			<ContainerIcon
+				size={18}
+				className={rowStyles.containerIconFallback}
+				aria-hidden="true"
+			/>
+		)
+	}
+
+	return (
+		<img
+			src={iconUrl}
+			alt=""
+			loading="lazy"
+			className={rowStyles.containerIcon}
+			onError={() => setFailedUrl(iconUrl)}
+		/>
+	)
+}
 
 export const drydockWidget = defineWidget({
 	type: 'drydock',
@@ -38,20 +63,38 @@ export const drydockWidget = defineWidget({
 		}
 
 		const updates = query.data?.metrics.updates ?? 0
-		const glowStatus = match({ loading: query.isLoading, updates })
+		const unknown = query.data?.metrics.unknown ?? 0
+		const glowStatus = match({ loading: query.isLoading, updates, unknown })
 			.with({ loading: true }, () => 'loading' as const)
 			.when(
-				({ updates }) => updates > 0,
+				({ updates, unknown }) => updates > 0 || unknown > 0,
 				() => 'warning' as const,
 			)
 			.otherwise(() => 'ok' as const)
+		const statusInfo = match({ hasData: query.data != null, updates, unknown })
+			.with({ hasData: false }, () => null)
+			.when(
+				({ updates }) => updates > 0,
+				({ updates }) => ({
+					variant: 'warning' as const,
+					label: `${updates} update${updates !== 1 ? 's' : ''}`,
+				}),
+			)
+			.when(
+				({ unknown }) => unknown > 0,
+				({ unknown }) => ({
+					variant: 'warning' as const,
+					label: `${unknown} unknown / error${unknown !== 1 ? 's' : ''}`,
+				}),
+			)
+			.otherwise(() => ({ variant: 'success' as const, label: 'All up to date' }))
 
 		return (
 			<Card.Root
 				className={styles.root}
 				style={{ gridColumn: `span ${columns}` }}
 			>
-				<div className={styles.glow({ status: glowStatus })} />
+				<div className={rowStyles.glow({ status: glowStatus })} />
 				<Card.Header
 					className={styles.header}
 					label={name}
@@ -65,10 +108,10 @@ export const drydockWidget = defineWidget({
 					}
 				>
 					<div className={styles.headerActions}>
-						{!query.isLoading && updates > 0 && (
+						{statusInfo != null && (
 							<Badge
-								variant="warning"
-								text="Updates available"
+								variant={statusInfo.variant}
+								text={statusInfo.label}
 							/>
 						)}
 						<StyledTooltip
@@ -120,9 +163,9 @@ export const drydockWidget = defineWidget({
 								{Array.from({ length: 5 }, (_, skeletonIdx) => (
 									<List.Item key={skeletonIdx}>
 										<Skeleton
-											width={8}
-											height={8}
-											borderRadius="50%"
+											width={18}
+											height={18}
+											borderRadius={vars.radius.sm}
 										/>
 										<Skeleton
 											height={14}
@@ -137,80 +180,91 @@ export const drydockWidget = defineWidget({
 							</List.Root>
 						</>
 					))
-					.otherwise(({ data }) => (
-						<>
-							<Stat.Row
-								columns={2}
-								className={styles.statsRow}
-							>
-								<Stat.Item
-									value={`${data.metrics.updates}/${data.metrics.monitored}`}
-									label="Updates"
-								/>
-								<Stat.Item
-									value={String(data.metrics.unknown)}
-									label="Unknown / errors"
-								/>
-							</Stat.Row>
-							<List.Root>
-								{data.containers.length === 0 ? (
-									<div className={styles.empty}>No monitored containers</div>
-								) : (
-									data.containers.map(container => {
-										const updateType = getUpdateType(container)
-										const label = (container.displayName ?? '').trim() || container.name
-										const link = container.result?.link
-										const newTag = container.updateKind?.remoteValue ?? container.result?.tag
-										const updateLabel =
-											updateType === 'digest' ? newTag?.replace(/^sha256:/i, '') : newTag
+					.otherwise(({ data }) => {
+						const groups = groupContainersBySeverity(data.containers)
 
-										return (
-											<List.Item
-												key={`${container.agent ?? ''}:${container.watcher ?? ''}:${container.id}`}
-											>
-												<span
-													className={styles.statusDot({ status: getRowStatus(container) })}
-													title={container.error?.message ?? getRowStatus(container)}
-												/>
-												{link != null && /^https?:\/\//i.test(link) ? (
-													<DashboardLink
-														href={link}
-														rel="noopener noreferrer"
-														className={styles.imageRef({ withLink: true })}
-													>
-														{label}
-													</DashboardLink>
-												) : (
-													<span className={styles.imageRef({ withLink: false })}>
-														{label}
-													</span>
-												)}
-												{container.updateAvailable === true && (
-													<div className={rowStyles.updateDetails}>
-														{newTag != null && (
-															<span
-																className={rowStyles.updateValue}
-																title={newTag}
-															>
-																{updateLabel}
-															</span>
-														)}
-														{updateType && (
-															<span
-																className={`${styles.updateBadge({ type: updateType })} ${rowStyles.updateBadge}`}
-															>
-																{updateType}
-															</span>
-														)}
-													</div>
-												)}
-											</List.Item>
-										)
-									})
-								)}
-							</List.Root>
-						</>
-					))}
+						return (
+							<>
+								<Stat.Row
+									columns={2}
+									className={styles.statsRow}
+								>
+									<Stat.Item
+										value={`${data.metrics.updates} / ${data.metrics.monitored}`}
+										label="Updates"
+									/>
+									<Stat.Item
+										value={String(data.metrics.unknown)}
+										label="Unknown / errors"
+									/>
+								</Stat.Row>
+								<List.Root>
+									{groups.length === 0 ? (
+										<div className={styles.empty}>No monitored containers</div>
+									) : (
+										groups.map(group => (
+											<Fragment key={group.key}>
+												<div className={rowStyles.group}>{group.label}</div>
+												{group.containers.map(container => {
+													const updateType = getUpdateType(container)
+													const label = (container.displayName ?? '').trim() || container.name
+													const link = container.result?.link
+													const newTag =
+														container.updateKind?.remoteValue ?? container.result?.tag
+													const updateLabel =
+														updateType === 'digest'
+															? newTag?.replace(/^sha256:/i, '')
+															: newTag
+
+													return (
+														<List.Item
+															key={`${container.agent ?? ''}:${container.watcher ?? ''}:${container.id}`}
+														>
+															<ContainerRowIcon
+																iconUrl={getContainerIconUrl(container.displayIcon)}
+															/>
+															{link != null && /^https?:\/\//i.test(link) ? (
+																<DashboardLink
+																	href={link}
+																	rel="noopener noreferrer"
+																	className={styles.imageRef({ withLink: true })}
+																>
+																	{label}
+																</DashboardLink>
+															) : (
+																<span className={styles.imageRef({ withLink: false })}>
+																	{label}
+																</span>
+															)}
+															{container.updateAvailable === true && (
+																<div className={rowStyles.updateDetails}>
+																	{newTag != null && (
+																		<span
+																			className={rowStyles.updateValue}
+																			title={newTag}
+																		>
+																			{updateLabel}
+																		</span>
+																	)}
+																	{updateType && (
+																		<span
+																			className={`${styles.updateBadge({ type: updateType })} ${rowStyles.updateBadge}`}
+																		>
+																			{updateType}
+																		</span>
+																	)}
+																</div>
+															)}
+														</List.Item>
+													)
+												})}
+											</Fragment>
+										))
+									)}
+								</List.Root>
+							</>
+						)
+					})}
 			</Card.Root>
 		)
 	},

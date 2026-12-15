@@ -305,9 +305,9 @@ export type ButtonVariants = RecipeVariants<typeof button>
 ```
 
 ```tsx
+import { clsx } from 'clsx'
 // Button.tsx
 import type { ButtonHTMLAttributes } from 'react'
-import { clsx } from 'clsx'
 import { button, type ButtonVariants } from './button.css'
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & ButtonVariants

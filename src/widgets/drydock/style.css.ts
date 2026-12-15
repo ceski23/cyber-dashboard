@@ -1,6 +1,61 @@
+import { transparentize } from '#lib/utils/style'
 import { vars } from '#theme.css'
 import { style } from '@vanilla-extract/css'
+import { recipe } from '@vanilla-extract/recipes'
 import { styles as cupStyles } from '../cup/style.css'
+
+export const glow = recipe({
+	base: {
+		position: 'absolute',
+		top: 0,
+		left: 0,
+		width: '100%',
+		height: '100%',
+		pointerEvents: 'none',
+		zIndex: 0,
+		transition: 'background 0.6s ease',
+	},
+	variants: {
+		status: {
+			warning: {
+				background: `radial-gradient(ellipse at 100% 0%, ${transparentize(vars.color.warning, 0.12)} 0%, transparent 65%)`,
+			},
+			ok: {
+				background: `radial-gradient(ellipse at 100% 0%, ${transparentize(vars.color.success, 0.12)} 0%, transparent 65%)`,
+			},
+			loading: {
+				background: 'none',
+			},
+		},
+	},
+})
+
+export const containerIcon = style({
+	display: 'block',
+	width: '18px',
+	height: '18px',
+	objectFit: 'contain',
+	flexShrink: 0,
+})
+
+export const containerIconFallback = style({
+	display: 'block',
+	width: '18px',
+	height: '18px',
+	flexShrink: 0,
+	color: vars.color.foregroundMuted,
+})
+
+export const group = style({
+	fontSize: vars.text.xs,
+	fontWeight: 600,
+	color: vars.color.foregroundMuted,
+	textTransform: 'uppercase',
+	letterSpacing: '0.08em',
+	paddingBlock: vars.spacing['0.5'],
+	paddingInline: vars.spacing[4],
+	marginTop: vars.spacing[3],
+})
 
 export const updateDetails = style({
 	display: 'flex',
