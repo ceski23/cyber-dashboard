@@ -17,6 +17,9 @@ export const glow = recipe({
 	},
 	variants: {
 		status: {
+			danger: {
+				background: `radial-gradient(ellipse at 100% 0%, ${transparentize(vars.color.error, 0.12)} 0%, transparent 65%)`,
+			},
 			warning: {
 				background: `radial-gradient(ellipse at 100% 0%, ${transparentize(vars.color.warning, 0.12)} 0%, transparent 65%)`,
 			},
@@ -55,6 +58,28 @@ export const group = style({
 	paddingBlock: vars.spacing['0.5'],
 	paddingInline: vars.spacing[4],
 	marginTop: vars.spacing[3],
+})
+
+export const securityDetails = style({
+	display: 'flex',
+	alignItems: 'center',
+	flexWrap: 'wrap',
+	gap: vars.spacing[2],
+	flex: 1,
+	minWidth: 0,
+})
+
+export const securityName = style({
+	display: 'flex',
+	flex: '1 1 auto',
+	minWidth: vars.spacing[24],
+})
+
+export const securityBadges = style({
+	display: 'flex',
+	flexWrap: 'wrap',
+	gap: vars.spacing[1],
+	minWidth: 0,
 })
 
 export const updateDetails = style({

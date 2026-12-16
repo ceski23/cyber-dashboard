@@ -1,4 +1,4 @@
-import { groupBy } from 'es-toolkit'
+import { groupBy, orderBy, sumBy } from 'es-toolkit'
 import { match, P } from 'ts-pattern'
 import { z } from 'zod'
 
@@ -19,6 +19,23 @@ export const drydockContainerSchema = z.object({
 		.nullish(),
 	result: z.object({ tag: z.string().optional(), link: z.string().optional() }).nullish(),
 	error: z.object({ message: z.string() }).nullish(),
+	security: z
+		.object({
+			scan: z
+				.object({
+					status: z.enum(['passed', 'blocked', 'error']),
+					summary: z.object({
+						critical: z.number(),
+						high: z.number(),
+						medium: z.number(),
+						low: z.number(),
+						unknown: z.number(),
+					}),
+				})
+				.nullish()
+				.catch(null),
+		})
+		.nullish(),
 })
 
 // Older Drydock releases return a bare array; current releases wrap it in data.
@@ -96,7 +113,7 @@ const GROUP_LABELS = {
 	patch: 'Patch',
 	digest: 'Digest',
 	other: 'Other',
-	unresolved: 'Unknown / errors',
+	unresolved: 'Unknown',
 	upToDate: 'Up to date',
 } as const
 
@@ -113,9 +130,36 @@ const getContainerGroup = (container: DrydockContainer): ContainerGroupKey => {
 	return getRowStatus(container) === 'unknown' ? 'unresolved' : 'upToDate'
 }
 
+export const getSecuritySummary = (container: DrydockContainer) => {
+	const scan = container.security?.scan
+	return scan != null && scan.status !== 'error' ? scan.summary : null
+}
+
+type SecurityFinding = {
+	container: DrydockContainer
+	summary: NonNullable<ReturnType<typeof getSecuritySummary>>
+}
+
+export const getSecurityOverview = (containers: DrydockContainer[]) => {
+	const scanned = containers.flatMap(container => {
+		const summary = getSecuritySummary(container)
+		return summary == null ? [] : [{ container, summary }]
+	})
+	const affected = scanned.filter(({ summary }) => sumBy(Object.values(summary), count => count) > 0)
+
+	return {
+		affected: orderBy(
+			affected,
+			[(finding: SecurityFinding) => finding.summary.critical, finding => finding.summary.high],
+			['desc', 'desc'],
+		),
+		vulnerabilities: sumBy(scanned, ({ summary }) => sumBy(Object.values(summary), count => count)),
+		critical: affected.some(({ summary }) => summary.critical > 0),
+	}
+}
+
 export const groupContainersBySeverity = (containers: DrydockContainer[]) => {
 	const groups = groupBy(containers, getContainerGroup)
-
 	return GROUP_ORDER.flatMap(key => {
 		const group = groups[key]
 		return group != null ? [{ key, label: GROUP_LABELS[key], containers: group }] : []

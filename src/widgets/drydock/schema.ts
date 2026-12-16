@@ -11,6 +11,7 @@ export const drydockOptions = defineWidgetOptions(
 			.object({ username: z.string(), password: z.string() })
 			.optional()
 			.describe('Optional HTTP Basic authentication credentials.'),
+		showSecurity: z.boolean().default(false).describe('Show running-image security scan results.'),
 		refreshInterval: z
 			.number()
 			.min(ms('1s'))

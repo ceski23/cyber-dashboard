@@ -7,6 +7,7 @@
 			"description": "The schema to verify this document against."
 		},
 		"title": {
+			"default": "Cyber Dashboard",
 			"type": "string",
 			"description": "The title of the dashboard."
 		},
@@ -701,6 +702,11 @@
 												}
 											},
 											"required": ["username", "password"]
+										},
+										"showSecurity": {
+											"default": false,
+											"description": "Show running-image security scan results.",
+											"type": "boolean"
 										},
 										"refreshInterval": {
 											"default": 300000,

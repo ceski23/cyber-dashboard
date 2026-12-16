@@ -8,17 +8,34 @@ import { Stat } from '#components/stat'
 import { StyledTooltip } from '#components/tooltip'
 import { vars } from '#theme.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ContainerIcon, RefreshCwIcon } from 'lucide-react'
+import {
+	ArrowDownIcon,
+	ArrowUpIcon,
+	CircleAlertIcon,
+	CircleHelpIcon,
+	ContainerIcon,
+	MinusIcon,
+	RefreshCwIcon,
+} from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { match } from 'ts-pattern'
+import { badge } from '../../components/badge/style.css'
 import { styles } from '../cup/style.css'
 import { defineWidget } from '../helpers'
 import { drydockDataQuery, refreshDrydockData, type DrydockQueryError } from './data'
 import { drydockOptions } from './schema'
 import * as rowStyles from './style.css'
-import { getContainerIconUrl, getUpdateType, groupContainersBySeverity } from './utils'
+import { getContainerIconUrl, getSecurityOverview, getUpdateType, groupContainersBySeverity } from './utils'
 
 const DRYDOCK_ICON_URL = 'https://cdn.jsdelivr.net/gh/selfhst/icons/webp/drydock.webp'
+
+const SECURITY_SEVERITIES = [
+	{ key: 'critical', variant: 'error', Icon: CircleAlertIcon },
+	{ key: 'high', variant: 'warning', Icon: ArrowUpIcon },
+	{ key: 'medium', variant: 'warning', Icon: MinusIcon },
+	{ key: 'low', variant: 'neutral', Icon: ArrowDownIcon },
+	{ key: 'unknown', variant: 'neutral', Icon: CircleHelpIcon },
+] as const
 
 const ContainerRowIcon = ({ iconUrl }: { iconUrl: string | null }) => {
 	const [failedUrl, setFailedUrl] = useState<string | null>(null)
@@ -44,13 +61,74 @@ const ContainerRowIcon = ({ iconUrl }: { iconUrl: string | null }) => {
 	)
 }
 
+type SecurityIssuesProps = {
+	affected: ReturnType<typeof getSecurityOverview>['affected']
+}
+
+const SecurityIssues = ({ affected }: SecurityIssuesProps) => {
+	if (affected.length === 0) return null
+
+	return (
+		<>
+			<div className={rowStyles.group}>Security issues</div>
+			{affected.map(({ container, summary }) => {
+				const label = (container.displayName ?? '').trim() || container.name
+				const link = container.result?.link
+
+				return (
+					<List.Item key={`${container.agent ?? ''}:${container.watcher ?? ''}:${container.id}`}>
+						<ContainerRowIcon iconUrl={getContainerIconUrl(container.displayIcon)} />
+						<div className={rowStyles.securityDetails}>
+							<div className={rowStyles.securityName}>
+								{link != null && /^https?:\/\//i.test(link) ? (
+									<DashboardLink
+										href={link}
+										rel="noopener noreferrer"
+										className={styles.imageRef({ withLink: true })}
+									>
+										{label}
+									</DashboardLink>
+								) : (
+									<span className={styles.imageRef({ withLink: false })}>{label}</span>
+								)}
+							</div>
+							<div className={rowStyles.securityBadges}>
+								{SECURITY_SEVERITIES.map(({ key, variant, Icon }) =>
+									summary[key] > 0 ? (
+										<StyledTooltip
+											key={key}
+											content={`${summary[key]} ${key}`}
+										>
+											<span
+												className={badge({ variant })}
+												tabIndex={0}
+												aria-label={`${summary[key]} ${key}`}
+											>
+												<Icon
+													size={12}
+													aria-hidden="true"
+												/>
+												{summary[key]}
+											</span>
+										</StyledTooltip>
+									) : null,
+								)}
+							</div>
+						</div>
+					</List.Item>
+				)
+			})}
+		</>
+	)
+}
+
 export const drydockWidget = defineWidget({
 	type: 'drydock',
 	optionsSchema: drydockOptions,
 	loader: async (queryClient, { url, refreshInterval, auth }) => {
 		await queryClient.prefetchQuery(drydockDataQuery(url, refreshInterval, auth))
 	},
-	Component: ({ options: { name, url, refreshInterval, auth }, columns }) => {
+	Component: ({ options: { name, url, refreshInterval, auth, showSecurity }, columns }) => {
 		const queryClient = useQueryClient()
 		const query = useQuery(drydockDataQuery(url, refreshInterval, auth))
 		const refresh = useMutation<void, DrydockQueryError>({
@@ -64,10 +142,18 @@ export const drydockWidget = defineWidget({
 
 		const updates = query.data?.metrics.updates ?? 0
 		const unknown = query.data?.metrics.unknown ?? 0
-		const glowStatus = match({ loading: query.isLoading, updates, unknown })
+		const security = getSecurityOverview(showSecurity ? (query.data?.containers ?? []) : [])
+		const glowStatus = match({
+			loading: query.isLoading,
+			updates,
+			unknown,
+			critical: security.critical,
+			securityIssues: security.affected.length,
+		})
 			.with({ loading: true }, () => 'loading' as const)
+			.with({ critical: true }, () => 'danger' as const)
 			.when(
-				({ updates, unknown }) => updates > 0 || unknown > 0,
+				({ updates, unknown, securityIssues }) => updates > 0 || unknown > 0 || securityIssues > 0,
 				() => 'warning' as const,
 			)
 			.otherwise(() => 'ok' as const)
@@ -148,10 +234,10 @@ export const drydockWidget = defineWidget({
 					.with({ status: 'pending' }, () => (
 						<>
 							<Stat.Row
-								columns={2}
+								columns={showSecurity ? 3 : 2}
 								className={styles.statsRow}
 							>
-								{Array.from({ length: 2 }, (_, skeletonIdx) => (
+								{Array.from({ length: showSecurity ? 3 : 2 }, (_, skeletonIdx) => (
 									<Skeleton
 										key={skeletonIdx}
 										height={60}
@@ -186,7 +272,7 @@ export const drydockWidget = defineWidget({
 						return (
 							<>
 								<Stat.Row
-									columns={2}
+									columns={showSecurity ? 3 : 2}
 									className={styles.statsRow}
 								>
 									<Stat.Item
@@ -195,10 +281,17 @@ export const drydockWidget = defineWidget({
 									/>
 									<Stat.Item
 										value={String(data.metrics.unknown)}
-										label="Unknown / errors"
+										label="Unknown"
 									/>
+									{showSecurity && (
+										<Stat.Item
+											value={String(security.vulnerabilities)}
+											label="Vulnerabilities"
+										/>
+									)}
 								</Stat.Row>
 								<List.Root>
+									<SecurityIssues affected={security.affected} />
 									{groups.length === 0 ? (
 										<div className={styles.empty}>No monitored containers</div>
 									) : (
