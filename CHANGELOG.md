@@ -1,3 +1,10 @@
+# [1.8.0](https://github.com/ceski23/cyber-dashboard/compare/v1.7.0...v1.8.0) (2026-12-16)
+
+
+### Features
+
+* **drydock:** add support for displaying security data ([1e1dafe](https://github.com/ceski23/cyber-dashboard/commit/1e1dafe04939b22dc57f55d89987a81053878a81))
+
 # [1.7.0](https://github.com/ceski23/cyber-dashboard/compare/v1.6.0...v1.7.0) (2026-12-15)
 
 
