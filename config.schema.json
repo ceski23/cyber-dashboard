@@ -691,17 +691,34 @@
 											"description": "Base URL of the Drydock server (e.g. http://drydock:3000)."
 										},
 										"auth": {
-											"description": "Optional HTTP Basic authentication credentials.",
-											"type": "object",
-											"properties": {
-												"username": {
-													"type": "string"
+											"description": "Optional authentication: HTTP Basic credentials ({ username, password }), kept for backward compatibility, or a Drydock API key ({ apiKey }, ddk_..., sent as Bearer). Keys require the read and containers:watch scopes.",
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"username": {
+															"type": "string"
+														},
+														"password": {
+															"type": "string"
+														}
+													},
+													"required": ["username", "password"],
+													"additionalProperties": false,
+													"description": "Legacy HTTP Basic authentication credentials."
 												},
-												"password": {
-													"type": "string"
+												{
+													"type": "object",
+													"properties": {
+														"apiKey": {
+															"type": "string"
+														}
+													},
+													"required": ["apiKey"],
+													"additionalProperties": false,
+													"description": "Preferred Drydock API key (ddk_...), sent as a Bearer token."
 												}
-											},
-											"required": ["username", "password"]
+											]
 										},
 										"showSecurity": {
 											"default": false,

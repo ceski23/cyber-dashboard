@@ -12,16 +12,29 @@ export type DrydockQueryError = DrydockApiError | Error
 const requestSchema = z.object({
 	baseUrl: z.url(),
 	auth: z
-		.object({
-			username: z.string(),
-			password: z.string(),
-		})
+		.union([
+			z.strictObject({
+				username: z.string(),
+				password: z.string(),
+			}),
+			z.strictObject({
+				apiKey: z.string(),
+			}),
+		])
 		.optional(),
 })
 type DrydockRequest = z.infer<typeof requestSchema>
 
-const getHeaders = (auth: DrydockRequest['auth']) =>
-	auth ? { Authorization: `Basic ${Buffer.from(`${auth.username}:${auth.password}`).toString('base64')}` } : undefined
+const getHeaders = (auth: DrydockRequest['auth']) => {
+	if (auth == null) return undefined
+
+	const authorization =
+		'apiKey' in auth
+			? `Bearer ${auth.apiKey}`
+			: `Basic ${Buffer.from(`${auth.username}:${auth.password}`).toString('base64')}`
+
+	return { Authorization: authorization }
+}
 
 const fetchDrydockData = createServerFn({ method: 'GET' })
 	.middleware([createLoggingMiddleware(['widget', 'drydock'])])
@@ -61,7 +74,14 @@ export const refreshDrydockData = createServerFn({ method: 'POST' })
 
 export const drydockDataQuery = (baseUrl: string, refreshInterval: number, auth?: DrydockRequest['auth']) =>
 	queryOptions<Awaited<ReturnType<typeof fetchDrydockData>>, DrydockQueryError>({
-		queryKey: ['drydockData', { baseUrl, refreshInterval, username: auth?.username }] as const,
+		queryKey: [
+			'drydockData',
+			{
+				baseUrl,
+				refreshInterval,
+				username: auth != null && 'username' in auth ? auth.username : undefined,
+			},
+		] as const,
 		queryFn: ({ signal }) => fetchDrydockData({ data: { baseUrl, auth }, signal }),
 		refetchInterval: refreshInterval,
 	})

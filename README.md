@@ -94,6 +94,10 @@ The Drydock widget uses the `/api/v1/containers` API and shows monitored contain
 updates, and unknown/error states. Requires a Drydock version exposing the versioned API.
 The refresh button runs a manual watch (`POST /api/v1/containers/watch`); it never applies updates.
 
+The preferred authentication method is a Drydock API key (`ddk_...`), sent as a Bearer token as
+`auth: { apiKey }`. The key needs the `read` and `containers:watch` scopes. Secrets can be kept out of
+config files with `$file:` references.
+
 ```jsonc
 {
 	"type": "drydock",
@@ -101,8 +105,9 @@ The refresh button runs a manual watch (`POST /api/v1/containers/watch`); it nev
 		"name": "Drydock",
 		"url": "http://drydock:3000",
 		"refreshInterval": 300000,
-		// Optional, for instances using HTTP Basic authentication:
-		"auth": { "username": "dashboard", "password": "your-password" },
+		"auth": { "apiKey": "$file:/run/secrets/DRYDOCK_API_KEY" },
+		// Legacy fallback for HTTP Basic authentication:
+		// "auth": { "username": "dashboard", "password": "your-password" },
 	},
 }
 ```
