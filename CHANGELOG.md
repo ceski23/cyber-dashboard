@@ -1,3 +1,14 @@
+# [1.9.0](https://github.com/ceski23/cyber-dashboard/compare/v1.8.0...v1.9.0) (2026-12-18)
+
+### Bug Fixes
+
+* keep widget credentials server-side ([ec13e6f](https://github.com/ceski23/cyber-dashboard/commit/ec13e6f0b423960556af2b2a9f8cfe3295416098))
+
+### Features
+
+* bump dependencies ([5942eee](https://github.com/ceski23/cyber-dashboard/commit/5942eeec097047acc80ce7339b797e81babf28f1))
+* **drydock:** use api key instead of basic auth ([c9751e0](https://github.com/ceski23/cyber-dashboard/commit/c9751e0c35dd8a6d84d660e6c2c4426522987fa5))
+
 # [1.8.0](https://github.com/ceski23/cyber-dashboard/compare/v1.7.0...v1.8.0) (2026-12-16)
 
 
