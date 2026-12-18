@@ -1,9 +1,10 @@
 import { getLogger } from '#lib/utils/logger'
-import { createServerFn } from '@tanstack/react-start'
+import { createServerOnlyFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import Docker from 'dockerode'
+import type { z } from 'zod'
 import type { ServiceStatus } from '..'
-import { dockerOptions } from './schema'
+import type { dockerOptions } from './schema'
 
 const logger = getLogger(['status', 'docker'])
 
@@ -24,31 +25,32 @@ const mapDockerStateToStatus = (state: string): ServiceStatus['status'] => {
 	}
 }
 
-export const streamDockerStatus = createServerFn({ method: 'GET' })
-	.inputValidator(dockerOptions)
-	.handler(async function* ({ data: { connection, refreshInterval } }) {
-		const { signal } = getRequest()
-		const docker = new Docker(connection)
+export const streamDockerStatus = createServerOnlyFn(async function* ({
+	connection,
+	refreshInterval,
+}: z.infer<typeof dockerOptions>) {
+	const { signal } = getRequest()
+	const docker = new Docker(connection)
 
-		logger.info('Starting Docker status stream')
+	logger.info('Starting Docker status stream')
 
-		while (!signal.aborted) {
-			try {
-				const containers = await docker.listContainers({
-					all: true,
-					abortSignal: signal,
-				})
+	while (!signal.aborted) {
+		try {
+			const containers = await docker.listContainers({
+				all: true,
+				abortSignal: signal,
+			})
 
-				yield containers.map<ServiceStatus>(container => ({
-					service: container.Names.join(', ').slice(1),
-					status: mapDockerStateToStatus(container.State),
-					label: container.Status,
-				}))
-			} catch (error) {
-				logger.error('Docker container list failed: {error}', { error })
-				yield []
-			}
-
-			await Bun.sleep(refreshInterval)
+			yield containers.map<ServiceStatus>(container => ({
+				service: container.Names.join(', ').slice(1),
+				status: mapDockerStateToStatus(container.State),
+				label: container.Status,
+			}))
+		} catch (error) {
+			logger.error('Docker container list failed: {error}', { error })
+			yield []
 		}
-	})
+
+		await Bun.sleep(refreshInterval)
+	}
+})

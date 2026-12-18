@@ -39,14 +39,14 @@ const proxmoxGuestListSchema = z.object({
 
 const fetchProxmoxData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'proxmox'])])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async ({ data, context: { config } }) => {
 		const {
 			options: { url: baseUrl, node, apiToken },
 		} = resolveWidget(config.widgets, data, 'proxmox')
 		const { signal } = getRequest()
 		const apiClient = defaultServiceApiClient.extend({
-			prefixUrl: new URL('api2/json/', baseUrl).toString(),
+			prefix: new URL('api2/json/', baseUrl).toString(),
 			signal,
 			headers: {
 				Authorization: `PVEAPIToken=${apiToken}`,

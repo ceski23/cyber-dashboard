@@ -18,14 +18,14 @@ const blockingStatusSchema = z.object({
 
 export const fetchBlockyData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'blocky'])])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async ({ data, context: { config } }) => {
 		const {
 			options: { url: baseUrl },
 		} = resolveWidget(config.widgets, data, 'blocky')
 		const { signal } = getRequest()
 		const apiClient = defaultServiceApiClient.extend({
-			prefixUrl: baseUrl,
+			prefix: baseUrl,
 			signal,
 		})
 
@@ -50,7 +50,7 @@ export const fetchBlockyData = createServerFn({ method: 'GET' })
 
 export const toggleBlocking = createServerFn({ method: 'POST' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'blocky', 'toggle'])])
-	.inputValidator(z.strictObject({ widgetRef: widgetReferenceSchema, enable: z.boolean() }))
+	.validator(z.strictObject({ widgetRef: widgetReferenceSchema, enable: z.boolean() }))
 	.handler(async ({ data: { widgetRef, enable }, context: { config } }) => {
 		const {
 			options: { url: baseUrl },
@@ -58,7 +58,7 @@ export const toggleBlocking = createServerFn({ method: 'POST' })
 		const { signal } = getRequest()
 
 		await defaultServiceApiClient.get(`api/blocking/${enable ? 'enable' : 'disable'}`, {
-			prefixUrl: baseUrl,
+			prefix: baseUrl,
 			signal,
 		})
 	})

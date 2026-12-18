@@ -19,7 +19,7 @@ export type StorageData = {
 
 export const fetchStorageData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async ({ data, context: { config } }) => {
 		const {
 			options: { drive },

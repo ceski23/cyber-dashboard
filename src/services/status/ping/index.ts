@@ -1,9 +1,10 @@
 import { getLogger } from '#lib/utils/logger'
 import { PromisePool } from '@supercharge/promise-pool'
-import { createServerFn } from '@tanstack/react-start'
+import { createServerOnlyFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
+import type { z } from 'zod'
 import type { ServiceStatus } from '..'
-import { pingOptions } from './schema'
+import type { pingOptions } from './schema'
 
 const logger = getLogger(['status', 'ping'])
 
@@ -53,35 +54,35 @@ const ping = async (host: string, { signal, timeoutMs = 1000 }: PingParams = {})
 	}
 }
 
-export const streamPingStatus = createServerFn({ method: 'GET' })
-	.inputValidator(pingOptions)
-	.handler(async function* ({ data: { refreshInterval, services, timeout } }) {
-		const { signal } = getRequest()
+export const streamPingStatus = createServerOnlyFn(async function* ({
+	refreshInterval,
+	services,
+	timeout,
+}: z.infer<typeof pingOptions>) {
+	const { signal } = getRequest()
 
-		logger.info('Starting ping status stream for {count} hosts', { count: Object.keys(services).length })
+	logger.info('Starting ping status stream for {count} hosts', { count: Object.keys(services).length })
 
-		while (!signal.aborted) {
-			const { results } = await PromisePool.withConcurrency(10)
-				.for(Object.entries(services))
-				.process(async ([service, host], _, pool) => {
-					if (signal.aborted) pool.stop()
+	while (!signal.aborted) {
+		const { results } = await PromisePool.withConcurrency(10)
+			.for(Object.entries(services))
+			.process(async ([service, host], _, pool) => {
+				if (signal.aborted) pool.stop()
 
-					const { alive, time } = await ping(host, {
-						timeoutMs: timeout,
-						signal,
-					})
-
-					return {
-						service,
-						status: alive ? 'available' : 'unavailable',
-						label: alive
-							? `${time.toLocaleString(undefined, { maximumFractionDigits: 0 })} ms`
-							: 'Unreachable',
-					} satisfies ServiceStatus
+				const { alive, time } = await ping(host, {
+					timeoutMs: timeout,
+					signal,
 				})
 
-			yield results
+				return {
+					service,
+					status: alive ? 'available' : 'unavailable',
+					label: alive ? `${time.toLocaleString(undefined, { maximumFractionDigits: 0 })} ms` : 'Unreachable',
+				} satisfies ServiceStatus
+			})
 
-			await Bun.sleep(refreshInterval)
-		}
-	})
+		yield results
+
+		await Bun.sleep(refreshInterval)
+	}
+})

@@ -2,13 +2,14 @@ import { createLoggingMiddleware } from '#lib/utils/logger'
 import { queryOptions, skipToken } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
+import { format } from 'date-fns'
 import { isNil } from 'es-toolkit'
 import { fetchWeatherApi } from 'openmeteo'
 import z from 'zod'
 
 const fetchAirQualityData = createServerFn({ method: 'GET' })
 	.middleware([createLoggingMiddleware(['widget', 'openMeteoAirQuality'])])
-	.inputValidator(
+	.validator(
 		z.object({
 			latitude: z.number().min(-90).max(90),
 			longitude: z.number().min(-180).max(180),
@@ -41,7 +42,7 @@ const fetchAirQualityData = createServerFn({ method: 'GET' })
 		}
 
 		return {
-			time: new Date((Number(response.current.time()) + response.utcOffsetSeconds) * 1000),
+			time: format(new Date((Number(response.current.time()) + response.utcOffsetSeconds) * 1000), 'HH:mm'),
 			pm10: response.current.variables(0)!.value(),
 			pm25: response.current.variables(1)!.value(),
 			europeanAqi: response.current.variables(2)!.value(),

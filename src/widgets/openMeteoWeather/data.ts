@@ -4,13 +4,14 @@ import { createLoggingMiddleware } from '#lib/utils/logger'
 import { queryOptions, skipToken } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
+import { format } from 'date-fns'
 import { isNil } from 'es-toolkit'
 import { fetchWeatherApi } from 'openmeteo'
 import z from 'zod'
 
 const fetchCurrentWeather = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'openMeteoWeather'])])
-	.inputValidator(
+	.validator(
 		z.object({
 			widgetRef: widgetReferenceSchema,
 			latitude: z.number().min(-90).max(90),
@@ -54,7 +55,7 @@ const fetchCurrentWeather = createServerFn({ method: 'GET' })
 		}
 
 		return {
-			time: new Date((Number(response.current.time()) + response.utcOffsetSeconds) * 1000),
+			time: format(new Date((Number(response.current.time()) + response.utcOffsetSeconds) * 1000), 'HH:mm'),
 			temperature: response.current.variables(0)!.value(),
 			relativeHumidity: response.current.variables(1)!.value(),
 			apparentTemperature: response.current.variables(2)!.value(),

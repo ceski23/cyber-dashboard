@@ -5,7 +5,7 @@ import { widgetReferenceSchema } from './widgetReference'
 import { getConfigSnapshot } from './index'
 
 export const configMiddleware = createMiddleware({ type: 'function' })
-	.inputValidator(
+	.validator(
 		z
 			.looseObject({
 				version: z.string().optional(),

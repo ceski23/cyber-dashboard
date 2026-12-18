@@ -8,13 +8,13 @@ type BasicAuthHookParams = {
 
 export const withBasicAuth =
 	({ username, password }: BasicAuthHookParams): BeforeRequestHook =>
-	request => {
+	({ request }) => {
 		const auth = `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`
 		request.headers.set('Authorization', auth)
 		return request
 	}
 
-export const withOAuth2BearerToken: BeforeRequestHook = async request => {
+export const withOAuth2BearerToken: BeforeRequestHook = async ({ request }) => {
 	if (request.headers.has('Authorization')) {
 		return request
 	}

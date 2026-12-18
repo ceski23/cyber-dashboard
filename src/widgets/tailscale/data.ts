@@ -84,7 +84,7 @@ const getTailscaleBearerToken = async (clientId: string, clientSecret: string): 
 
 const fetchTailscaleData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'tailscale'])])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async ({ data, context: { config } }) => {
 		const {
 			options: { tailnet, clientId, clientSecret },
@@ -93,7 +93,7 @@ const fetchTailscaleData = createServerFn({ method: 'GET' })
 		const accessToken = await getTailscaleBearerToken(clientId, clientSecret)
 		const raw = await ky
 			.get(`tailnet/${tailnet}/devices`, {
-				prefixUrl: 'https://api.tailscale.com/api/v2/',
+				prefix: 'https://api.tailscale.com/api/v2/',
 				signal,
 				headers: {
 					Authorization: `Bearer ${accessToken}`,

@@ -76,22 +76,20 @@ const config = defineConfig({
 	optimizeDeps: {
 		exclude: ['cpu-features', 'ssh2'],
 	},
-	build: {
-		rolldownOptions: {
-			output: {
-				codeSplitting: {
-					groups: [
-						{
-							name: 'schemas',
-							test: /[\\/]src[\\/].*[\\/]schema\.ts$/,
+	environments: {
+		client: {
+			build: {
+				rolldownOptions: {
+					output: {
+						codeSplitting: {
+							groups: [
+								{
+									name: 'charts',
+									test: /node_modules[\\/](?:recharts|d3-[^\\/]+)[\\/]/,
+								},
+							],
 						},
-						{
-							name: 'vendor',
-							test: /node_modules/,
-							entriesAware: true,
-							entriesAwareMergeThreshold: 20_000,
-						},
-					],
+					},
 				},
 			},
 		},

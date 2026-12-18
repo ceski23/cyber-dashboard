@@ -37,7 +37,7 @@ export type GatusEndpoint = {
 
 const fetchGatusWidgetData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'gatus'])])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async ({ data, context: { config } }) => {
 		const {
 			options: { url: baseUrl },
@@ -45,7 +45,7 @@ const fetchGatusWidgetData = createServerFn({ method: 'GET' })
 		const { signal } = getRequest()
 		const raw = await defaultServiceApiClient
 			.get('api/v1/endpoints/statuses', {
-				prefixUrl: baseUrl,
+				prefix: baseUrl,
 				signal,
 			})
 			.json()

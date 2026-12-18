@@ -25,14 +25,14 @@ const getHeaders = (auth: z.infer<typeof drydockOptions>['options']['auth']) => 
 
 const fetchDrydockData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'drydock'])])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async ({ data, context: { config } }) => {
 		const {
 			options: { url: baseUrl, auth },
 		} = resolveWidget(config.widgets, data, 'drydock')
 		const { signal } = getRequest()
 		const response = await defaultServiceApiClient.get('api/v1/containers', {
-			prefixUrl: baseUrl,
+			prefix: baseUrl,
 			headers: getHeaders(auth),
 			searchParams: { limit: 0 },
 			signal,
@@ -49,14 +49,14 @@ const fetchDrydockData = createServerFn({ method: 'GET' })
 
 export const refreshDrydockData = createServerFn({ method: 'POST' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'drydock', 'refresh'])])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async ({ data, context: { config } }) => {
 		const {
 			options: { url: baseUrl, auth },
 		} = resolveWidget(config.widgets, data, 'drydock')
 		const { signal } = getRequest()
 		const response = await defaultServiceApiClient.post('api/v1/containers/watch', {
-			prefixUrl: baseUrl,
+			prefix: baseUrl,
 			headers: getHeaders(auth),
 			timeout: false,
 			signal,

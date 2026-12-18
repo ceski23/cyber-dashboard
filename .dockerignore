@@ -4,4 +4,9 @@ Dockerfile
 .dockerignore
 dist
 .output
-.env
+.env*
+.scratchpad
+config.json
+config.jsonc
+config.yaml
+config.yml

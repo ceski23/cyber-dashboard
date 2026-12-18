@@ -22,14 +22,14 @@ const grafanaResponseSchema = z.object({
 
 const fetchGrafanaData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'grafana'])])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async ({ data, context: { config } }) => {
 		const {
 			options: { grafanaUrl, datasourceUid, token, queries },
 		} = resolveWidget(config.widgets, data, 'grafana')
 		const { signal } = getRequest()
 		const apiClient = defaultServiceApiClient.extend({
-			prefixUrl: grafanaUrl,
+			prefix: grafanaUrl,
 			signal,
 			headers: token !== undefined ? { Authorization: `Bearer ${token}` } : {},
 		})

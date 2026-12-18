@@ -2,7 +2,6 @@ import { configMiddleware } from '#lib/config/middleware'
 import { createLoggingMiddleware } from '#lib/utils/logger'
 import { experimental_streamedQuery, queryOptions, skipToken } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
-import { getRequest } from '@tanstack/react-start/server'
 import { isNil } from 'es-toolkit'
 import { z } from 'zod'
 import { streamDockerStatus } from './docker'
@@ -17,14 +16,13 @@ export type ServiceStatus = {
 
 export const streamStatus = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['status'])])
-	.inputValidator(
+	.validator(
 		z.object({
 			provider: z.string(),
 		}),
 	)
 	.handler(async function* ({ data: { provider }, context: { config } }) {
 		const providerOptions = config.statusProviders?.[provider]
-		const { signal } = getRequest()
 
 		if (!providerOptions) {
 			throw new Error(`No status provider configuration found with name: ${provider}`)
@@ -32,13 +30,13 @@ export const streamStatus = createServerFn({ method: 'GET' })
 
 		switch (providerOptions.type) {
 			case 'docker':
-				yield* await streamDockerStatus({ signal, data: providerOptions })
+				yield* streamDockerStatus(providerOptions)
 				break
 			case 'gatus':
-				yield* await streamGatusStatus({ signal, data: providerOptions })
+				yield* streamGatusStatus(providerOptions)
 				break
 			case 'ping':
-				yield* await streamPingStatus({ signal, data: providerOptions })
+				yield* streamPingStatus(providerOptions)
 				break
 			default:
 				providerOptions satisfies never

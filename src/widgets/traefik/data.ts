@@ -25,7 +25,7 @@ export type TraefikStat = z.infer<typeof traefikStatSchema>
 
 const fetchTraefikData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'traefik'])])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async ({ data, context: { config } }) => {
 		const {
 			options: { url: baseUrl },
@@ -33,7 +33,7 @@ const fetchTraefikData = createServerFn({ method: 'GET' })
 		const { signal } = getRequest()
 		const overview = await defaultServiceApiClient
 			.get('api/overview', {
-				prefixUrl: baseUrl,
+				prefix: baseUrl,
 				signal,
 			})
 			.json()

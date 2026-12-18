@@ -25,7 +25,7 @@ const ITEMS_LIMIT = 10
 
 export const streamCpuData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async function* ({ data, context: { config } }) {
 		const {
 			options: { refreshInterval: interval },

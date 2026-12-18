@@ -15,8 +15,8 @@ export const ErrorCard: ErrorRouteComponent = ({ error }) => {
 		}
 
 		return {
-			title: error.name,
-			message: error.message,
+			title: error instanceof Error ? error.name : 'Error',
+			message: error instanceof Error ? error.message : String(error),
 		}
 	}, [error])
 

@@ -43,7 +43,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 				? [
 						{ rel: 'icon', href: '/favicon.ico', sizes: 'any' },
 						{ rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' },
-						{ rel: 'manifest', href: '/manifest.webmanifest' },
+						{ rel: 'manifest', href: '/manifest.json', crossOrigin: 'use-credentials' as const },
 					]
 				: []),
 			{

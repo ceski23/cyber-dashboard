@@ -47,26 +47,26 @@ export type CupImage = z.infer<typeof cupImageSchema>
 
 export const fetchCupData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'cup'])])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async ({ data, context: { config } }) => {
 		const {
 			options: { url: baseUrl },
 		} = resolveWidget(config.widgets, data, 'cup')
 		const { signal } = getRequest()
-		const raw = await defaultServiceApiClient.get('api/v3/json', { prefixUrl: baseUrl, signal }).json()
+		const raw = await defaultServiceApiClient.get('api/v3/json', { prefix: baseUrl, signal }).json()
 		return cupResponseSchema.parse(raw)
 	})
 
 export const refreshCupData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'cup', 'refresh'])])
-	.inputValidator(widgetReferenceSchema)
+	.validator(widgetReferenceSchema)
 	.handler(async ({ data, context: { config } }) => {
 		const {
 			options: { url: baseUrl },
 		} = resolveWidget(config.widgets, data, 'cup')
 		const { signal } = getRequest()
 		await defaultServiceApiClient.get('api/v3/refresh', {
-			prefixUrl: baseUrl,
+			prefix: baseUrl,
 			timeout: false,
 			signal,
 		})

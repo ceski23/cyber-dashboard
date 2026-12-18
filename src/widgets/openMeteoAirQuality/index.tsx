@@ -3,7 +3,6 @@ import { Skeleton } from '#components/skeleton'
 import { Stat } from '#components/stat'
 import { locationQuery } from '#services/location'
 import { useQuery } from '@tanstack/react-query'
-import { format } from 'date-fns'
 import { match } from 'ts-pattern'
 import { defineWidget } from '../helpers'
 import { airQualityDataQuery } from './data'
@@ -49,10 +48,8 @@ export const openMeteoAirQuality = defineWidget({
 				>
 					<div className={styles.topRow}>
 						<Card.Eyebrow>Air Quality</Card.Eyebrow>
-						{airQualityQuery.data?.time && (
-							<span className={styles.timestamp}>
-								Updated {format(airQualityQuery.data.time, 'HH:mm')}
-							</span>
+						{airQualityQuery.data !== undefined && (
+							<span className={styles.timestamp}>Updated {airQualityQuery.data.time}</span>
 						)}
 					</div>
 
