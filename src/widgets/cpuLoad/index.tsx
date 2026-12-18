@@ -1,5 +1,5 @@
 import { Card } from '#components/card'
-import { createTypedChart } from '#components/charts'
+import { SvgAreaChart } from '#components/svgAreaChart'
 import { configMiddleware } from '#lib/config/middleware'
 import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { vars } from '#theme.css'
@@ -7,7 +7,6 @@ import { experimental_streamedQuery, queryOptions, useQuery } from '@tanstack/re
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { assignInlineVars } from '@vanilla-extract/dynamic'
-import { isNotNil } from 'es-toolkit'
 import { CpuIcon } from 'lucide-react'
 import { CircularBuffer } from 'mnemonist'
 import { OSUtils } from 'node-os-utils'
@@ -22,6 +21,37 @@ export type CpuData = {
 }
 
 const ITEMS_LIMIT = 10
+
+const readCpuData = async (osutils: OSUtils): Promise<CpuData> => {
+	const cpuUsage = await osutils.cpu.usage()
+
+	if (!cpuUsage.success) {
+		throw new Error(`Failed to fetch CPU usage data: ${cpuUsage.error.message}`, { cause: cpuUsage.error })
+	}
+
+	const cores = osutils.cpu.count()
+
+	return {
+		usage: cpuUsage.data / 100,
+		cores: typeof cores === 'number' ? cores : 0,
+		timestamp: Date.now(),
+	}
+}
+
+export const fetchCpuDataSnapshot = createServerFn({ method: 'GET' })
+	.middleware([configMiddleware])
+	.validator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { refreshInterval: interval },
+		} = resolveWidget(config.widgets, data, 'cpu-load')
+		const osutils = new OSUtils({
+			cacheEnabled: true,
+			cacheTTL: interval,
+		})
+
+		return await readCpuData(osutils)
+	})
 
 export const streamCpuData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware])
@@ -38,24 +68,7 @@ export const streamCpuData = createServerFn({ method: 'GET' })
 		})
 
 		while (!signal.aborted) {
-			const cpuUsage = await osutils.cpu.usage()
-			const cpuCores = await osutils.cpu.coreCount()
-
-			if (!cpuUsage.success) {
-				throw new Error(`Failed to fetch CPU usage data: ${cpuUsage.error.message}`, { cause: cpuUsage.error })
-			}
-
-			if (!cpuCores.success) {
-				throw new Error(`Failed to fetch CPU core count data: ${cpuCores.error.message}`, {
-					cause: cpuCores.error,
-				})
-			}
-
-			cache.push({
-				usage: cpuUsage.data / 100,
-				cores: cpuCores.data.logical,
-				timestamp: Date.now(),
-			})
+			cache.push(await readCpuData(osutils))
 
 			yield Array.from(cache)
 
@@ -63,29 +76,35 @@ export const streamCpuData = createServerFn({ method: 'GET' })
 		}
 	})
 
-const TypedChart = createTypedChart<CpuData>()
-
 const initialCpuData: CpuData = {
 	usage: 0,
 	cores: 0,
 	timestamp: Date.now(),
 }
 
+const cpuDataQueryKey = (widgetRef: WidgetReference) => ['cpuData', widgetRef] as const
+
 const streamCpuDataQuery = (widgetRef: WidgetReference) =>
 	queryOptions({
-		queryKey: ['cpuData', widgetRef] as const,
+		queryKey: cpuDataQueryKey(widgetRef),
 		queryFn: experimental_streamedQuery({
 			initialValue: [initialCpuData],
+			refetchMode: 'append',
 			reducer: (_, chunk: CpuData[]) => chunk.filter(Boolean),
 			streamFn: ({ signal }) => streamCpuData({ signal, data: widgetRef }),
 		}),
 		select: (data: CpuData[]) => [initialCpuData, ...data].slice(-ITEMS_LIMIT),
+		staleTime: 0,
 	})
 
 export const cpuLoad = defineWidget({
 	type: 'cpu-load',
 	optionsSchema: cpuLoadOptions,
 	publicOptions: ({ showGraph }) => ({ showGraph }),
+	loader: async (queryClient, _options, widgetRef) => {
+		const snapshot = await fetchCpuDataSnapshot({ data: widgetRef })
+		queryClient.setQueryData<CpuData[]>(cpuDataQueryKey(widgetRef), [snapshot])
+	},
 	Component: ({ options: { showGraph }, columns, widgetRef }) => {
 		const { data, error } = useQuery(streamCpuDataQuery(widgetRef))
 		const currentLoad = data?.at(-1)?.usage ?? 0
@@ -111,55 +130,10 @@ export const cpuLoad = defineWidget({
 			>
 				{showGraph && (
 					<div className={styles.chartOverlay}>
-						<TypedChart.AreaChart
-							width={0}
-							height={0}
-							style={{ width: '100%', height: '100%' }}
-							responsive
-							margin={{ top: 8, right: 0, left: 0, bottom: 0 }}
-							data={data?.map(item => ({
-								usage: item.usage * 100,
-								cores: item.cores,
-								timestamp: item.timestamp,
-							}))}
-						>
-							<defs>
-								<linearGradient
-									id="colorCpu"
-									x1="0"
-									y1="0"
-									x2="0"
-									y2="1"
-								>
-									<stop
-										offset="5%"
-										stopColor={statusConfig.color}
-										stopOpacity={0.3}
-									/>
-									<stop
-										offset="95%"
-										stopColor={statusConfig.color}
-										stopOpacity={0}
-									/>
-								</linearGradient>
-							</defs>
-							{isNotNil(data) && data.length > 1 && (
-								<TypedChart.Area
-									type="monotone"
-									dataKey="usage"
-									stroke={statusConfig.color}
-									strokeWidth={2}
-									fillOpacity={1}
-									fill="url(#colorCpu)"
-									isAnimationActive
-								/>
-							)}
-							<TypedChart.YAxis
-								type="number"
-								domain={[0, 100]}
-								hide
-							/>
-						</TypedChart.AreaChart>
+						<SvgAreaChart
+							color={statusConfig.color}
+							values={data?.map(item => item.usage * 100) ?? []}
+						/>
 					</div>
 				)}
 				<Card.Content

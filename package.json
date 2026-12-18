@@ -50,9 +50,16 @@
 		"@vanilla-extract/css": "1.21.3",
 		"@vanilla-extract/dynamic": "2.1.5",
 		"@vanilla-extract/recipes": "0.5.7",
+		"@visx/curve": "4.0.0",
+		"@visx/scale": "4.0.0",
+		"@visx/shape": "4.0.0",
 		"cmdk": "1.1.1",
 		"cookie": "2.0.2",
 		"cookiejs": "2.1.4",
+		"d3-ease": "3.0.2",
+		"d3-interpolate-path": "2.3.0",
+		"d3-selection": "3.0.1",
+		"d3-transition": "3.0.2",
 		"date-fns": "4.4.0",
 		"defu": "6.1.7",
 		"dockerode": "5.0.1",
@@ -70,7 +77,6 @@
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
 		"react-error-boundary": "6.1.7",
-		"recharts": "3.11.3",
 		"reclassify": "0.5.2",
 		"ts-pattern": "5.9.2",
 		"yaml": "2.9.1",
@@ -81,6 +87,10 @@
 		"@semantic-release/git": "12.0.0",
 		"@tanstack/devtools-vite": "0.8.8",
 		"@types/bun": "1.4.5",
+		"@types/d3-ease": "3.0.2",
+		"@types/d3-interpolate-path": "2.0.3",
+		"@types/d3-selection": "3.0.14",
+		"@types/d3-transition": "3.0.9",
 		"@types/dockerode": "4.0.2",
 		"@types/react": "19.3.4",
 		"@types/react-dom": "19.3.0",
@@ -97,5 +107,8 @@
 		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000"
 	},
 	"packageManager": "bun@1.4.5",
-	"version": "1.9.0"
+	"version": "1.9.0",
+	"patchedDependencies": {
+		"node-os-utils@3.1.0": "patches/node-os-utils@3.1.0.patch"
+	}
 }

@@ -1,0 +1,26 @@
+diff --git a/dist/src/adapters/windows-adapter.js b/dist/src/adapters/windows-adapter.js
+index eeaa61a473c133e5c47a4fa53d70666e36d0a0b6..f0b30f8c030d90d4a1f293f42ce6ef22acee7300 100644
+--- a/dist/src/adapters/windows-adapter.js
++++ b/dist/src/adapters/windows-adapter.js
+@@ -511,17 +511,17 @@ class WindowsAdapter extends platform_adapter_1.BasePlatformAdapter {
+      * 通过两次读取 Node.js os.cpus() 的累积时间片来计算 delta，从而得到整体与单核的使用率
+      */
+     async sampleCpuUsage(interval = 200) {
+-        const first = os_1.default.cpus();
++        const first = os_1.default.cpus().map(cpu => cpu.times);
+         await this.delay(interval);
+-        const second = os_1.default.cpus();
++        const second = os_1.default.cpus().map(cpu => cpu.times);
+         let totalUser = 0;
+         let totalSystem = 0;
+         let totalIdle = 0;
+         let totalTotal = 0;
+         const perCore = [];
+         for (let i = 0; i < Math.min(first.length, second.length); i++) {
+-            const a = first[i].times;
+-            const b = second[i].times;
++            const a = first[i];
++            const b = second[i];
+             const user = Math.max(0, b.user - a.user);
+             const system = Math.max(0, b.sys - a.sys);
+             const idle = Math.max(0, b.idle - a.idle);

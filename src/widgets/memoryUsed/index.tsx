@@ -1,5 +1,5 @@
 import { Card } from '#components/card'
-import { createTypedChart } from '#components/charts'
+import { SvgAreaChart } from '#components/svgAreaChart'
 import { configMiddleware } from '#lib/config/middleware'
 import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { vars } from '#theme.css'
@@ -7,7 +7,6 @@ import { experimental_streamedQuery, queryOptions, useQuery } from '@tanstack/re
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { assignInlineVars } from '@vanilla-extract/dynamic'
-import { isNotNil } from 'es-toolkit'
 import { MemoryStickIcon } from 'lucide-react'
 import { CircularBuffer } from 'mnemonist'
 import { OSUtils } from 'node-os-utils'
@@ -24,6 +23,35 @@ export type MemoryData = {
 
 const ITEMS_LIMIT = 10
 
+const readMemoryData = async (osutils: OSUtils): Promise<MemoryData> => {
+	const memoryInfo = await osutils.memory.info()
+
+	if (!memoryInfo.success) {
+		throw new Error(`Failed to fetch memory data: ${memoryInfo.error.message}`, { cause: memoryInfo.error })
+	}
+
+	return {
+		used: memoryInfo.data.used.bytes,
+		total: memoryInfo.data.total.bytes,
+		timestamp: Date.now(),
+	}
+}
+
+export const fetchMemoryDataSnapshot = createServerFn({ method: 'GET' })
+	.middleware([configMiddleware])
+	.validator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { refreshInterval: interval },
+		} = resolveWidget(config.widgets, data, 'memory-used')
+		const osutils = new OSUtils({
+			cacheEnabled: true,
+			cacheTTL: interval,
+		})
+
+		return await readMemoryData(osutils)
+	})
+
 export const streamMemoryData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware])
 	.validator(widgetReferenceSchema)
@@ -39,17 +67,7 @@ export const streamMemoryData = createServerFn({ method: 'GET' })
 		})
 
 		while (!signal.aborted) {
-			const memoryInfo = await osutils.memory.info()
-
-			if (!memoryInfo.success) {
-				throw new Error(`Failed to fetch memory data: ${memoryInfo.error.message}`, { cause: memoryInfo.error })
-			}
-
-			cache.push({
-				used: memoryInfo.data.used.bytes,
-				total: memoryInfo.data.total.bytes,
-				timestamp: Date.now(),
-			})
+			cache.push(await readMemoryData(osutils))
 
 			yield Array.from(cache)
 
@@ -57,25 +75,31 @@ export const streamMemoryData = createServerFn({ method: 'GET' })
 		}
 	})
 
-const TypedChart = createTypedChart<{ usage: number; timestamp: number }>()
-
 const initialMemoryData: MemoryData = { used: 0, total: 0, timestamp: Date.now() }
+
+const memoryDataQueryKey = (widgetRef: WidgetReference) => ['memoryData', widgetRef] as const
 
 const streamMemoryDataQuery = (widgetRef: WidgetReference) =>
 	queryOptions({
-		queryKey: ['memoryData', widgetRef] as const,
+		queryKey: memoryDataQueryKey(widgetRef),
 		queryFn: experimental_streamedQuery({
 			initialValue: new Array<MemoryData>(),
+			refetchMode: 'append',
 			reducer: (_, chunk: MemoryData[]) => chunk.filter(Boolean),
 			streamFn: ({ signal }) => streamMemoryData({ signal, data: widgetRef }),
 		}),
 		select: (data: MemoryData[]) => [initialMemoryData, ...data].slice(-ITEMS_LIMIT),
+		staleTime: 0,
 	})
 
 export const memoryUsed = defineWidget({
 	type: 'memory-used',
 	optionsSchema: memoryUsedOptions,
 	publicOptions: ({ showGraph }) => ({ showGraph }),
+	loader: async (queryClient, _options, widgetRef) => {
+		const snapshot = await fetchMemoryDataSnapshot({ data: widgetRef })
+		queryClient.setQueryData<MemoryData[]>(memoryDataQueryKey(widgetRef), [snapshot])
+	},
 	Component: ({ options: { showGraph }, columns, widgetRef }) => {
 		const { data, error } = useQuery(streamMemoryDataQuery(widgetRef))
 		const currentUsed = ((data?.at(-1)?.used ?? 0) / 1024) * 1000
@@ -101,54 +125,10 @@ export const memoryUsed = defineWidget({
 			>
 				{showGraph && (
 					<div className={styles.chartOverlay}>
-						<TypedChart.AreaChart
-							width={0}
-							height={0}
-							style={{ width: '100%', height: '100%' }}
-							responsive
-							margin={{ top: 8, right: 0, left: 0, bottom: 0 }}
-							data={data?.map(item => ({
-								usage: item.total === 0 ? 0 : (item.used / item.total) * 100,
-								timestamp: item.timestamp,
-							}))}
-						>
-							<defs>
-								<linearGradient
-									id="colorMemory"
-									x1="0"
-									y1="0"
-									x2="0"
-									y2="1"
-								>
-									<stop
-										offset="5%"
-										stopColor={statusConfig.color}
-										stopOpacity={0.3}
-									/>
-									<stop
-										offset="95%"
-										stopColor={statusConfig.color}
-										stopOpacity={0}
-									/>
-								</linearGradient>
-							</defs>
-							{isNotNil(data) && data.length > 1 && (
-								<TypedChart.Area
-									type="monotone"
-									dataKey="usage"
-									stroke={statusConfig.color}
-									strokeWidth={2}
-									fillOpacity={1}
-									fill="url(#colorMemory)"
-									isAnimationActive
-								/>
-							)}
-							<TypedChart.YAxis
-								type="number"
-								domain={[0, 100]}
-								hide
-							/>
-						</TypedChart.AreaChart>
+						<SvgAreaChart
+							color={statusConfig.color}
+							values={data?.map(item => (item.total === 0 ? 0 : (item.used / item.total) * 100)) ?? []}
+						/>
 					</div>
 				)}
 				<Card.Content
