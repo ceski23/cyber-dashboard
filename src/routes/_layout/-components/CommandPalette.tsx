@@ -10,6 +10,7 @@ import { RotateCcwIcon, SearchIcon } from 'lucide-react'
 import { FunctionComponent, useState } from 'react'
 import { AdaptiveIcon } from '../../../components/AdaptiveIcon'
 import { styles } from './style.css'
+import { THEME_ICON, useToggleTheme } from './ThemeToggle'
 
 type CommandPaletteProps = {
 	links: Record<
@@ -27,6 +28,8 @@ export const CommandPalette: FunctionComponent<CommandPaletteProps> = ({ links }
 	const router = useRouter()
 	const [open, setOpen] = useState(false)
 	const reloadConfig = useServerFn(reloadConfigFn)
+	const { theme, toggleTheme } = useToggleTheme()
+	const ThemeIcon = THEME_ICON[theme]
 
 	const handleReloadConfig = async () => {
 		try {
@@ -94,6 +97,16 @@ export const CommandPalette: FunctionComponent<CommandPaletteProps> = ({ links }
 									>
 										{formatForDisplay('Mod+R')}
 									</Kbd>
+								</Command.Item>
+								<Command.Item
+									className={styles.commandPalette.item.root}
+									onSelect={async () => {
+										await toggleTheme()
+										setOpen(false)
+									}}
+								>
+									<ThemeIcon className={styles.commandPalette.item.icon} />
+									Toggle theme
 								</Command.Item>
 							</Command.Group>
 							<Command.Separator />

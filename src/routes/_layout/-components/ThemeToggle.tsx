@@ -10,10 +10,10 @@ const NEXT_THEME: Record<Theme, Theme> = {
 	auto: 'dark',
 }
 
-const THEME_ICON: Record<Theme, React.ReactNode> = {
-	dark: <Moon size={14} />,
-	light: <Sun size={14} />,
-	auto: <Monitor size={14} />,
+export const THEME_ICON: Record<Theme, typeof Moon> = {
+	dark: Moon,
+	light: Sun,
+	auto: Monitor,
 }
 
 const THEME_LABEL: Record<Theme, string> = {
@@ -22,21 +22,30 @@ const THEME_LABEL: Record<Theme, string> = {
 	auto: 'Switch to dark theme',
 }
 
-export const ThemeToggle: FunctionComponent = () => {
+export const useToggleTheme = () => {
 	const { theme, setTheme } = useTheme()
 	const router = useRouter()
+
+	const toggleTheme = async () => {
+		setTheme(NEXT_THEME[theme])
+		await router.invalidate()
+	}
+
+	return { theme, toggleTheme }
+}
+
+export const ThemeToggle: FunctionComponent = () => {
+	const { theme, toggleTheme } = useToggleTheme()
+	const ThemeIcon = THEME_ICON[theme]
 
 	return (
 		<button
 			className={styles.button}
-			onClick={async () => {
-				setTheme(NEXT_THEME[theme])
-				await router.invalidate()
-			}}
+			onClick={toggleTheme}
 			aria-label={THEME_LABEL[theme]}
 			title={THEME_LABEL[theme]}
 		>
-			{THEME_ICON[theme]}
+			<ThemeIcon size={14} />
 		</button>
 	)
 }
