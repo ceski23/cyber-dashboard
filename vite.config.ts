@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { devtools } from '@tanstack/devtools-vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin'
@@ -6,6 +7,17 @@ import favicons from 'favigo/vite'
 import { nitro } from 'nitro/vite'
 import circleDependency from 'vite-plugin-circular-dependency'
 import { defineConfig } from 'vite-plus'
+
+const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+	dependencies?: Record<string, string>
+}
+
+// Grouping @tanstack/react-start recursively captures start-client-core and collapses the client entry into vendor.
+const excludedVendorPackages = new Set(['react', 'react-dom', '@tanstack/react-start'])
+const vendorPackages = Object.keys(packageJson.dependencies ?? {})
+	.filter(packageName => !excludedVendorPackages.has(packageName))
+	.map(packageName => RegExp.escape(packageName))
+	.join('|')
 
 const config = defineConfig({
 	staged: {
@@ -84,8 +96,12 @@ const config = defineConfig({
 						codeSplitting: {
 							groups: [
 								{
-									name: 'charts',
-									test: /node_modules[\\/](?:recharts|d3-[^\\/]+)[\\/]/,
+									name: 'react',
+									test: /node_modules[\\/](?:react|react-dom)[\\/]/,
+								},
+								{
+									name: 'vendor',
+									test: new RegExp(`node_modules[\\\\/](?:${vendorPackages})[\\\\/]`),
 								},
 							],
 						},
