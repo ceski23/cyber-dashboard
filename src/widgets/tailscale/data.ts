@@ -1,3 +1,5 @@
+import { configMiddleware } from '#lib/config/middleware'
+import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { createLoggingMiddleware, getLogger } from '#lib/utils/logger'
 import { queryOptions } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
@@ -81,15 +83,12 @@ const getTailscaleBearerToken = async (clientId: string, clientSecret: string): 
 }
 
 const fetchTailscaleData = createServerFn({ method: 'GET' })
-	.middleware([createLoggingMiddleware(['widget', 'tailscale'])])
-	.inputValidator(
-		z.object({
-			tailnet: z.string(),
-			clientId: z.string(),
-			clientSecret: z.string(),
-		}),
-	)
-	.handler(async ({ data: { tailnet, clientId, clientSecret } }) => {
+	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'tailscale'])])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { tailnet, clientId, clientSecret },
+		} = resolveWidget(config.widgets, data, 'tailscale')
 		const { signal } = getRequest()
 		const accessToken = await getTailscaleBearerToken(clientId, clientSecret)
 		const raw = await ky
@@ -106,9 +105,9 @@ const fetchTailscaleData = createServerFn({ method: 'GET' })
 		return raw.devices
 	})
 
-export const tailscaleDataQuery = (tailnet: string, clientId: string, clientSecret: string, refreshInterval: number) =>
+export const tailscaleDataQuery = (widgetRef: WidgetReference, refreshInterval: number) =>
 	queryOptions({
-		queryKey: ['tailscaleData', { tailnet, refreshInterval }] as const,
-		queryFn: ({ signal }) => fetchTailscaleData({ data: { tailnet, clientId, clientSecret }, signal }),
+		queryKey: ['tailscaleData', widgetRef] as const,
+		queryFn: ({ signal }) => fetchTailscaleData({ data: widgetRef, signal }),
 		refetchInterval: refreshInterval,
 	})

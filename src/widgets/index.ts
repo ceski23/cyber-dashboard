@@ -1,4 +1,4 @@
-import z from 'zod'
+import type { ComponentProps } from 'react'
 import { blockyWidget } from './blocky'
 import { cpuLoad } from './cpuLoad'
 import { cupWidget } from './cup'
@@ -32,5 +32,5 @@ export const widgets = {
 }
 
 export type WidgetType = {
-	[K in keyof typeof widgets]: z.infer<(typeof widgets)[K]['schema']>
+	[K in keyof typeof widgets]: ComponentProps<(typeof widgets)[K]['Component']>
 }[keyof typeof widgets]

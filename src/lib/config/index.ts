@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { getLogger } from '#lib/utils/logger'
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { EnvProvider, ConfigLoader, JsoncProvider, JsonProvider, YamlProvider } from './configLoader'
@@ -9,7 +10,7 @@ const configKey = Symbol.for('dashboardConfig')
 
 // oxlint-disable-next-line no-shadow-restricted-names
 declare const globalThis: {
-	[configKey]?: DashboardConfig
+	[configKey]?: { config: DashboardConfig; version: string }
 }
 
 const configLoader = new ConfigLoader()
@@ -19,13 +20,22 @@ const configLoader = new ConfigLoader()
 	.merge(new YamlProvider('config.yml'))
 	.merge(new EnvProvider('CONFIG_'))
 
-export const getConfig = createServerOnlyFn(async (force: boolean = false) => {
+export const getConfigSnapshot = createServerOnlyFn(async (force: boolean = false) => {
 	if (force || !globalThis[configKey]) {
-		globalThis[configKey] = await configLoader.extract(configSchema)
+		const config = await configLoader.extract(configSchema)
+		globalThis[configKey] = {
+			config,
+			version: createHash('sha256').update(JSON.stringify(config)).digest('hex'),
+		}
 		logger.info('Config loaded')
 	}
 
 	return globalThis[configKey]
+})
+
+export const getConfig = createServerOnlyFn(async (force: boolean = false) => {
+	const { config } = await getConfigSnapshot(force)
+	return config
 })
 
 export const reloadConfigFn = createServerFn({ method: 'POST' }).handler(async () => {

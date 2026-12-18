@@ -1,3 +1,5 @@
+import { configMiddleware } from '#lib/config/middleware'
+import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { defaultServiceApiClient } from '#lib/utils/api'
 import { createLoggingMiddleware } from '#lib/utils/logger'
 import { queryOptions } from '@tanstack/react-query'
@@ -34,9 +36,12 @@ export type GatusEndpoint = {
 }
 
 const fetchGatusWidgetData = createServerFn({ method: 'GET' })
-	.middleware([createLoggingMiddleware(['widget', 'gatus'])])
-	.inputValidator(z.object({ baseUrl: z.string() }))
-	.handler(async ({ data: { baseUrl } }) => {
+	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'gatus'])])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { url: baseUrl },
+		} = resolveWidget(config.widgets, data, 'gatus')
 		const { signal } = getRequest()
 		const raw = await defaultServiceApiClient
 			.get('api/v1/endpoints/statuses', {
@@ -65,9 +70,9 @@ const fetchGatusWidgetData = createServerFn({ method: 'GET' })
 		})
 	})
 
-export const gatusWidgetQuery = (baseUrl: string, refreshInterval: number) =>
+export const gatusWidgetQuery = (widgetRef: WidgetReference, refreshInterval: number) =>
 	queryOptions({
-		queryKey: ['gatusWidgetData', { baseUrl }] as const,
-		queryFn: ({ signal }) => fetchGatusWidgetData({ data: { baseUrl }, signal }),
+		queryKey: ['gatusWidgetData', widgetRef] as const,
+		queryFn: ({ signal }) => fetchGatusWidgetData({ data: widgetRef, signal }),
 		refetchInterval: refreshInterval,
 	})

@@ -2,7 +2,6 @@ import { Kbd } from '#components/kbd'
 import { reloadConfigFn } from '#lib/config'
 import { Dialog } from '@base-ui/react/dialog'
 import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
-import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { Command } from 'cmdk'
@@ -27,14 +26,20 @@ type CommandPaletteProps = {
 export const CommandPalette: FunctionComponent<CommandPaletteProps> = ({ links }) => {
 	const router = useRouter()
 	const [open, setOpen] = useState(false)
-	const queryClient = useQueryClient()
 	const reloadConfig = useServerFn(reloadConfigFn)
 
 	const handleReloadConfig = async () => {
-		await reloadConfig()
-		await queryClient.resetQueries()
-		await router.invalidate()
-		setOpen(false)
+		try {
+			await reloadConfig()
+			await router.invalidate({ sync: true })
+			if (router.state.matches.some(match => match.status === 'error')) {
+				window.location.reload()
+				return
+			}
+			setOpen(false)
+		} catch {
+			window.location.reload()
+		}
 	}
 
 	useHotkey('Mod+K', () => setOpen(open => !open))

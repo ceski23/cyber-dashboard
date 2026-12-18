@@ -14,15 +14,16 @@ import { getWMO } from './utils'
 export const openMeteoWeather = defineWidget({
 	type: 'open-meteo-weather',
 	optionsSchema: openMeteoWeatherOptions,
-	loader: async (queryClient, { location }) => {
+	publicOptions: ({ location }) => ({ location }),
+	loader: async (queryClient, { location }, widgetRef) => {
 		if (location === 'auto' && typeof window === 'undefined') return
 
 		const locationData = await queryClient.ensureQueryData(locationQuery(location))
-		await queryClient.prefetchQuery(weatherDataQuery(locationData))
+		await queryClient.prefetchQuery(weatherDataQuery(widgetRef, locationData))
 	},
-	Component: ({ options: { location }, columns }) => {
+	Component: ({ options: { location }, columns, widgetRef }) => {
 		const { data: locationData, error: locationError } = useQuery(locationQuery(location))
-		const weatherQuery = useQuery(weatherDataQuery(locationData))
+		const weatherQuery = useQuery(weatherDataQuery(widgetRef, locationData))
 
 		if (locationError) {
 			throw new Error(`Failed to determine location: ${locationError.message}`)

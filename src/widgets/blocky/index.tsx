@@ -20,15 +20,16 @@ const BLOCKY_ICON_URL = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons
 export const blockyWidget = defineWidget({
 	type: 'blocky',
 	optionsSchema: blockyOptions,
-	loader: async (queryClient, { refreshInterval, url }) => {
-		await queryClient.prefetchQuery(blockyDataQuery(url, refreshInterval))
+	publicOptions: ({ name, url, refreshInterval }) => ({ name, url, refreshInterval }),
+	loader: async (queryClient, { refreshInterval }, widgetRef) => {
+		await queryClient.prefetchQuery(blockyDataQuery(widgetRef, refreshInterval))
 	},
-	Component: ({ options: { name, url, refreshInterval }, columns }) => {
+	Component: ({ options: { name, url, refreshInterval }, columns, widgetRef }) => {
 		const queryClient = useQueryClient()
-		const { data, isLoading, error } = useQuery(blockyDataQuery(url, refreshInterval))
+		const { data, isLoading, error } = useQuery(blockyDataQuery(widgetRef, refreshInterval))
 		const mutation = useMutation({
-			mutationFn: (enable: boolean) => toggleBlocking({ data: { baseUrl: url, enable } }),
-			onSuccess: () => queryClient.invalidateQueries(blockyDataQuery(url, refreshInterval)),
+			mutationFn: (enable: boolean) => toggleBlocking({ data: { widgetRef, enable } }),
+			onSuccess: () => queryClient.invalidateQueries(blockyDataQuery(widgetRef, refreshInterval)),
 		})
 
 		if (error) throw new Error(`Failed to load Blocky data: ${error.message}`)

@@ -12,6 +12,7 @@ import { styles } from './style.css'
 export const serviceLink = defineWidget({
 	type: 'service-link',
 	optionsSchema: serviceLinkOptions,
+	publicOptions: ({ status, url, icon, name, description }) => ({ status, url, icon, name, description }),
 	// loader: async (queryClient, { status }) => {
 	// 	if (isNotNil(status)) {
 	// 		void queryClient.prefetchQuery(serviceStatusQuery(status.provider, status.service))

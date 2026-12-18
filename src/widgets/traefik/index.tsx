@@ -24,11 +24,12 @@ const SECTIONS = [
 export const traefikWidget = defineWidget({
 	type: 'traefik',
 	optionsSchema: traefikOptions,
-	loader: async (queryClient, { url, refreshInterval }) => {
-		await queryClient.prefetchQuery(traefikDataQuery(url, refreshInterval))
+	publicOptions: ({ name, url, refreshInterval }) => ({ name, url, refreshInterval }),
+	loader: async (queryClient, { refreshInterval }, widgetRef) => {
+		await queryClient.prefetchQuery(traefikDataQuery(widgetRef, refreshInterval))
 	},
-	Component: ({ options: { name, url, refreshInterval }, columns }) => {
-		const traefikQuery = useQuery(traefikDataQuery(url, refreshInterval))
+	Component: ({ options: { name, url, refreshInterval }, columns, widgetRef }) => {
+		const traefikQuery = useQuery(traefikDataQuery(widgetRef, refreshInterval))
 
 		if (traefikQuery.error) throw new Error(`Failed to load Traefik data: ${traefikQuery.error.message}`)
 

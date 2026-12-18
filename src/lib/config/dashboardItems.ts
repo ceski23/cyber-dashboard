@@ -1,4 +1,4 @@
-import type { DashboardItem, DashboardWidget } from './schema'
+type ItemTree<TWidget> = TWidget | { widgets: ItemTree<TWidget>[] }
 
-export const flattenDashboardWidgets = (items: DashboardItem[]): DashboardWidget[] =>
+export const flattenDashboardWidgets = <TWidget extends { type: string }>(items: ItemTree<TWidget>[]): TWidget[] =>
 	items.flatMap(item => ('widgets' in item ? flattenDashboardWidgets(item.widgets) : [item]))

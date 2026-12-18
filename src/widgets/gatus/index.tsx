@@ -20,11 +20,12 @@ const SKELETON_ROW_COUNT = 5
 export const gatusWidget = defineWidget({
 	type: 'gatus',
 	optionsSchema: gatusOptions,
-	loader: async (queryClient, { url, refreshInterval }) => {
-		await queryClient.prefetchQuery(gatusWidgetQuery(url, refreshInterval))
+	publicOptions: ({ name, url, refreshInterval }) => ({ name, url, refreshInterval }),
+	loader: async (queryClient, { refreshInterval }, widgetRef) => {
+		await queryClient.prefetchQuery(gatusWidgetQuery(widgetRef, refreshInterval))
 	},
-	Component: ({ options: { name, url, refreshInterval }, columns }) => {
-		const { data: endpoints = [], error, isLoading } = useQuery(gatusWidgetQuery(url, refreshInterval))
+	Component: ({ options: { name, url, refreshInterval }, columns, widgetRef }) => {
+		const { data: endpoints = [], error, isLoading } = useQuery(gatusWidgetQuery(widgetRef, refreshInterval))
 
 		if (error) throw new Error(`Failed to load Gatus data: ${error.message}`)
 

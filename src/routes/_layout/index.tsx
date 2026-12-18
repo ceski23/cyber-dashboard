@@ -1,7 +1,8 @@
 import { Widget } from '#components/widget'
 import { flattenDashboardWidgets } from '#lib/config/dashboardItems'
 import { configMiddleware } from '#lib/config/middleware'
-import type { DashboardItem } from '#lib/config/schema'
+import type { DashboardGroup, DashboardItem, DashboardStack } from '#lib/config/schema'
+import type { WidgetType } from '#widgets'
 import { widgets as widgetsDefs } from '#widgets'
 import { createFileRoute } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
@@ -11,15 +12,36 @@ import { ms } from 'ms'
 import { match, P } from 'ts-pattern'
 import * as styles from './-components/index.css'
 
+type PublicDashboardItem =
+	| WidgetType
+	| (Omit<DashboardGroup, 'widgets'> & { widgets: PublicDashboardItem[] })
+	| (Omit<DashboardStack, 'widgets'> & { widgets: PublicDashboardItem[] })
+
 const fetchData = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware])
-	.handler(async ({ context: { config } }) => ({
-		widgets: config.widgets,
-	}))
+	.handler(async ({ context: { config, configVersion } }) => {
+		const prepareItems = (items: DashboardItem[], parentPath = ''): PublicDashboardItem[] =>
+			items.map((item, index) => {
+				const path = parentPath ? `${parentPath}.widgets.${index}` : `${index}`
 
-const getDashboardItemKey = (_item: DashboardItem, index: number) => `item-${index}`
+				if ('widgets' in item) {
+					return { ...item, widgets: prepareItems(item.widgets, path) }
+				}
 
-const DashboardItemView = ({ definition }: { definition: DashboardItem }) =>
+				return {
+					...item,
+					// @ts-expect-error Registry lookup loses the correlation between widget type and options.
+					options: widgetsDefs[item.type].publicOptions(item.options),
+					widgetRef: { path, version: configVersion },
+				} as WidgetType
+			})
+
+		return { version: configVersion, widgets: prepareItems(config.widgets) }
+	})
+
+const getDashboardItemKey = (_item: PublicDashboardItem, index: number) => `item-${index}`
+
+const DashboardItemView = ({ definition }: { definition: PublicDashboardItem }) =>
 	match(definition)
 		.with({ type: 'stack' }, stack => (
 			<div
@@ -72,14 +94,14 @@ const DashboardItemView = ({ definition }: { definition: DashboardItem }) =>
 		))
 
 const DashboardPage = () => {
-	const { widgets } = Route.useLoaderData()
+	const dashboard = Route.useLoaderData()
 
 	return (
 		<div className={styles.page}>
 			<div className={styles.grid}>
-				{widgets.map((definition, index) => (
+				{dashboard.widgets.map((definition, index) => (
 					<DashboardItemView
-						key={getDashboardItemKey(definition, index)}
+						key={`${dashboard.version}-${getDashboardItemKey(definition, index)}`}
 						definition={definition}
 					/>
 				))}
@@ -90,12 +112,12 @@ const DashboardPage = () => {
 
 export const Route = createFileRoute('/_layout/')({
 	loader: async ({ context }) => {
-		const { widgets } = await fetchData()
-		const prefetchPromises = flattenDashboardWidgets(widgets)
+		const { widgets, version } = await fetchData()
+		const prefetchPromises = flattenDashboardWidgets<WidgetType>(widgets)
 			.flatMap(widget => {
 				const widgetDef = widgetsDefs[widget.type]
 				// @ts-expect-error should be correct based on the loader definition in the widget definitions.
-				return widgetDef.loader?.(context.queryClient, widget.options)
+				return widgetDef.loader?.(context.queryClient, widget.options, widget.widgetRef)
 			})
 			.filter(isNotNil)
 			.map(promise => withTimeout(() => promise, ms('1s')))
@@ -104,6 +126,7 @@ export const Route = createFileRoute('/_layout/')({
 
 		return {
 			widgets,
+			version,
 		}
 	},
 	component: DashboardPage,

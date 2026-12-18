@@ -1,12 +1,25 @@
 import { createMiddleware } from '@tanstack/react-start'
-import { getConfig } from './index'
+import { z } from 'zod'
+import { StaleDashboardConfigError } from './staleConfig'
+import { widgetReferenceSchema } from './widgetReference'
+import { getConfigSnapshot } from './index'
 
-export const configMiddleware = createMiddleware().server(async ({ next }) => {
-	const config = await getConfig()
+export const configMiddleware = createMiddleware({ type: 'function' })
+	.inputValidator(
+		z
+			.looseObject({
+				version: z.string().optional(),
+				widgetRef: widgetReferenceSchema.optional(),
+			})
+			.optional(),
+	)
+	.server(async ({ data, next }) => {
+		const { config, version: configVersion } = await getConfigSnapshot()
+		const reference = data?.widgetRef ?? data
 
-	return next({
-		context: {
-			config,
-		},
+		if (reference?.version !== undefined && reference.version !== configVersion) {
+			throw new StaleDashboardConfigError()
+		}
+
+		return next({ context: { config, configVersion } })
 	})
-})

@@ -1,4 +1,5 @@
 import { configMiddleware } from '#lib/config/middleware'
+import { widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { createLoggingMiddleware } from '#lib/utils/logger'
 import { queryOptions, skipToken } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
@@ -11,6 +12,7 @@ const fetchCurrentWeather = createServerFn({ method: 'GET' })
 	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'openMeteoWeather'])])
 	.inputValidator(
 		z.object({
+			widgetRef: widgetReferenceSchema,
 			latitude: z.number().min(-90).max(90),
 			longitude: z.number().min(-180).max(180),
 		}),
@@ -67,10 +69,10 @@ const fetchCurrentWeather = createServerFn({ method: 'GET' })
 		}
 	})
 
-export const weatherDataQuery = (locationData?: { latitude: number; longitude: number }) =>
+export const weatherDataQuery = (widgetRef: WidgetReference, locationData?: { latitude: number; longitude: number }) =>
 	queryOptions({
-		queryKey: ['openMeteo', 'currentWeather', locationData],
+		queryKey: ['openMeteo', 'currentWeather', widgetRef, locationData],
 		queryFn: isNil(locationData)
 			? skipToken
-			: async ({ signal }) => fetchCurrentWeather({ data: locationData, signal }),
+			: async ({ signal }) => fetchCurrentWeather({ data: { ...locationData, widgetRef }, signal }),
 	})

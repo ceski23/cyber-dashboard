@@ -1,4 +1,6 @@
 import { Card } from '#components/card'
+import { configMiddleware } from '#lib/config/middleware'
+import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
 import { assignInlineVars } from '@vanilla-extract/dynamic'
@@ -6,7 +8,6 @@ import { HardDriveIcon } from 'lucide-react'
 import { OSUtils } from 'node-os-utils'
 import prettyBytes from 'pretty-bytes'
 import { match } from 'ts-pattern'
-import z from 'zod'
 import { defineWidget } from '../helpers'
 import { storageUsedOptions } from './schema'
 import { storageVar, styles } from './style.css'
@@ -17,12 +18,12 @@ export type StorageData = {
 }
 
 export const fetchStorageData = createServerFn({ method: 'GET' })
-	.inputValidator(
-		z.object({
-			drive: z.string(),
-		}),
-	)
-	.handler(async ({ data: { drive } }) => {
+	.middleware([configMiddleware])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { drive },
+		} = resolveWidget(config.widgets, data, 'storage-used')
 		const osutils = new OSUtils()
 		const diskUsage = await osutils.disk.usageByMountPoint(drive)
 
@@ -42,20 +43,21 @@ export const fetchStorageData = createServerFn({ method: 'GET' })
 		}
 	})
 
-export const storageDataQuery = (drive: string) =>
+export const storageDataQuery = (widgetRef: WidgetReference) =>
 	queryOptions({
-		queryKey: ['storageData', { drive }] as const,
-		queryFn: () => fetchStorageData({ data: { drive } }),
+		queryKey: ['storageData', widgetRef] as const,
+		queryFn: () => fetchStorageData({ data: widgetRef }),
 	})
 
 export const storageUsed = defineWidget({
 	type: 'storage-used',
 	optionsSchema: storageUsedOptions,
-	loader: async (queryClient, { drive }) => {
-		await queryClient.prefetchQuery(storageDataQuery(drive))
+	publicOptions: ({ drive }) => ({ drive }),
+	loader: async (queryClient, _options, widgetRef) => {
+		await queryClient.prefetchQuery(storageDataQuery(widgetRef))
 	},
-	Component: ({ options: { drive }, columns }) => {
-		const storageQuery = useQuery(storageDataQuery(drive))
+	Component: ({ options: { drive }, columns, widgetRef }) => {
+		const storageQuery = useQuery(storageDataQuery(widgetRef))
 		const usage = storageQuery.data?.usage ?? 0
 		const totalSize = storageQuery.data?.size ?? 0
 		const usageFraction = totalSize === 0 ? 0 : usage / totalSize

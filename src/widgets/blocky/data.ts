@@ -1,3 +1,5 @@
+import { configMiddleware } from '#lib/config/middleware'
+import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { defaultServiceApiClient } from '#lib/utils/api'
 import { createLoggingMiddleware } from '#lib/utils/logger'
 import { queryOptions } from '@tanstack/react-query'
@@ -15,9 +17,12 @@ const blockingStatusSchema = z.object({
 })
 
 export const fetchBlockyData = createServerFn({ method: 'GET' })
-	.middleware([createLoggingMiddleware(['widget', 'blocky'])])
-	.inputValidator(z.object({ baseUrl: z.string() }))
-	.handler(async ({ data: { baseUrl } }) => {
+	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'blocky'])])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { url: baseUrl },
+		} = resolveWidget(config.widgets, data, 'blocky')
 		const { signal } = getRequest()
 		const apiClient = defaultServiceApiClient.extend({
 			prefixUrl: baseUrl,
@@ -44,9 +49,12 @@ export const fetchBlockyData = createServerFn({ method: 'GET' })
 	})
 
 export const toggleBlocking = createServerFn({ method: 'POST' })
-	.middleware([createLoggingMiddleware(['widget', 'blocky', 'toggle'])])
-	.inputValidator(z.object({ baseUrl: z.string(), enable: z.boolean() }))
-	.handler(async ({ data: { baseUrl, enable } }) => {
+	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'blocky', 'toggle'])])
+	.inputValidator(z.strictObject({ widgetRef: widgetReferenceSchema, enable: z.boolean() }))
+	.handler(async ({ data: { widgetRef, enable }, context: { config } }) => {
+		const {
+			options: { url: baseUrl },
+		} = resolveWidget(config.widgets, widgetRef, 'blocky')
 		const { signal } = getRequest()
 
 		await defaultServiceApiClient.get(`api/blocking/${enable ? 'enable' : 'disable'}`, {
@@ -55,9 +63,9 @@ export const toggleBlocking = createServerFn({ method: 'POST' })
 		})
 	})
 
-export const blockyDataQuery = (baseUrl: string, refreshInterval: number) =>
+export const blockyDataQuery = (widgetRef: WidgetReference, refreshInterval: number) =>
 	queryOptions({
-		queryKey: ['blockyData', { baseUrl, refreshInterval }] as const,
-		queryFn: ({ signal }) => fetchBlockyData({ data: { baseUrl }, signal }),
+		queryKey: ['blockyData', widgetRef] as const,
+		queryFn: ({ signal }) => fetchBlockyData({ data: widgetRef, signal }),
 		refetchInterval: refreshInterval,
 	})

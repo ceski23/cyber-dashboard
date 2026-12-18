@@ -1,3 +1,5 @@
+import { configMiddleware } from '#lib/config/middleware'
+import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { defaultServiceApiClient } from '#lib/utils/api'
 import { createLoggingMiddleware } from '#lib/utils/logger'
 import { queryOptions } from '@tanstack/react-query'
@@ -36,15 +38,12 @@ const proxmoxGuestListSchema = z.object({
 })
 
 const fetchProxmoxData = createServerFn({ method: 'GET' })
-	.middleware([createLoggingMiddleware(['widget', 'proxmox'])])
-	.inputValidator(
-		z.object({
-			baseUrl: z.string(),
-			node: z.string(),
-			apiToken: z.string(),
-		}),
-	)
-	.handler(async ({ data: { baseUrl, node, apiToken } }) => {
+	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'proxmox'])])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { url: baseUrl, node, apiToken },
+		} = resolveWidget(config.widgets, data, 'proxmox')
 		const { signal } = getRequest()
 		const apiClient = defaultServiceApiClient.extend({
 			prefixUrl: new URL('api2/json/', baseUrl).toString(),
@@ -86,9 +85,9 @@ const fetchProxmoxData = createServerFn({ method: 'GET' })
 		}
 	})
 
-export const proxmoxDataQuery = (baseUrl: string, node: string, apiToken: string, refreshInterval: number) =>
+export const proxmoxDataQuery = (widgetRef: WidgetReference, refreshInterval: number) =>
 	queryOptions({
-		queryKey: ['proxmoxData', { baseUrl, node, refreshInterval }] as const,
-		queryFn: ({ signal }) => fetchProxmoxData({ data: { baseUrl, node, apiToken }, signal }),
+		queryKey: ['proxmoxData', widgetRef] as const,
+		queryFn: ({ signal }) => fetchProxmoxData({ data: widgetRef, signal }),
 		refetchInterval: refreshInterval,
 	})

@@ -22,15 +22,16 @@ const SKELETON_ROW_COUNT = 5
 export const cupWidget = defineWidget({
 	type: 'cup',
 	optionsSchema: cupOptions,
-	loader: async (queryClient, { url, refreshInterval }) => {
-		await queryClient.prefetchQuery(cupDataQuery(url, refreshInterval))
+	publicOptions: ({ name, url, refreshInterval }) => ({ name, url, refreshInterval }),
+	loader: async (queryClient, { refreshInterval }, widgetRef) => {
+		await queryClient.prefetchQuery(cupDataQuery(widgetRef, refreshInterval))
 	},
-	Component: ({ options: { name, url, refreshInterval }, columns }) => {
+	Component: ({ options: { name, url, refreshInterval }, columns, widgetRef }) => {
 		const queryClient = useQueryClient()
-		const cupQuery = useQuery(cupDataQuery(url, refreshInterval))
+		const cupQuery = useQuery(cupDataQuery(widgetRef, refreshInterval))
 		const refresh = useMutation({
-			mutationFn: () => refreshCupData({ data: { baseUrl: url } }),
-			onSuccess: () => queryClient.invalidateQueries(cupDataQuery(url, refreshInterval)),
+			mutationFn: () => refreshCupData({ data: widgetRef }),
+			onSuccess: () => queryClient.invalidateQueries(cupDataQuery(widgetRef, refreshInterval)),
 		})
 
 		if (cupQuery.error) {

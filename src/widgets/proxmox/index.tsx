@@ -21,11 +21,12 @@ const getVariant = (percent: number) =>
 export const proxmoxWidget = defineWidget({
 	type: 'proxmox',
 	optionsSchema: proxmoxOptions,
-	loader: async (queryClient, { url, node, apiToken, refreshInterval }) => {
-		await queryClient.prefetchQuery(proxmoxDataQuery(url, node, apiToken, refreshInterval))
+	publicOptions: ({ name, url, node, refreshInterval }) => ({ name, url, node, refreshInterval }),
+	loader: async (queryClient, { refreshInterval }, widgetRef) => {
+		await queryClient.prefetchQuery(proxmoxDataQuery(widgetRef, refreshInterval))
 	},
-	Component: ({ options: { name, url, node, apiToken, refreshInterval }, columns }) => {
-		const proxmoxQuery = useQuery(proxmoxDataQuery(url, node, apiToken, refreshInterval))
+	Component: ({ options: { name, url, node, refreshInterval }, columns, widgetRef }) => {
+		const proxmoxQuery = useQuery(proxmoxDataQuery(widgetRef, refreshInterval))
 
 		if (proxmoxQuery.error) throw new Error(`Failed to load Proxmox data: ${proxmoxQuery.error.message}`)
 

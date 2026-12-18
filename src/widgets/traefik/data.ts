@@ -1,3 +1,5 @@
+import { configMiddleware } from '#lib/config/middleware'
+import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { defaultServiceApiClient } from '#lib/utils/api'
 import { createLoggingMiddleware } from '#lib/utils/logger'
 import { queryOptions } from '@tanstack/react-query'
@@ -22,13 +24,12 @@ const traefikOverviewSchema = z.object({
 export type TraefikStat = z.infer<typeof traefikStatSchema>
 
 const fetchTraefikData = createServerFn({ method: 'GET' })
-	.middleware([createLoggingMiddleware(['widget', 'traefik'])])
-	.inputValidator(
-		z.object({
-			baseUrl: z.string(),
-		}),
-	)
-	.handler(async ({ data: { baseUrl } }) => {
+	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'traefik'])])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { url: baseUrl },
+		} = resolveWidget(config.widgets, data, 'traefik')
 		const { signal } = getRequest()
 		const overview = await defaultServiceApiClient
 			.get('api/overview', {
@@ -45,9 +46,9 @@ const fetchTraefikData = createServerFn({ method: 'GET' })
 		}
 	})
 
-export const traefikDataQuery = (baseUrl: string, refreshInterval: number) =>
+export const traefikDataQuery = (widgetRef: WidgetReference, refreshInterval: number) =>
 	queryOptions({
-		queryKey: ['traefikData', { baseUrl, refreshInterval }] as const,
-		queryFn: ({ signal }) => fetchTraefikData({ data: { baseUrl }, signal }),
+		queryKey: ['traefikData', widgetRef] as const,
+		queryFn: ({ signal }) => fetchTraefikData({ data: widgetRef, signal }),
 		refetchInterval: refreshInterval,
 	})

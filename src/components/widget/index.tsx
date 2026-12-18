@@ -1,7 +1,7 @@
 import { Card } from '#components/card'
 import { widgets, type WidgetType } from '#widgets'
 import { CircleAlertIcon, RotateCcwIcon } from 'lucide-react'
-import { FunctionComponent, useState } from 'react'
+import { FunctionComponent } from 'react'
 import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
 import { styles } from './style.css'
 
@@ -10,7 +10,7 @@ type WidgetProps = {
 }
 
 export const Widget: FunctionComponent<WidgetProps> = ({ definition }) => {
-	const [{ Component }] = useState(() => widgets[definition.type])
+	const { Component } = widgets[definition.type]
 
 	return (
 		<ErrorBoundary

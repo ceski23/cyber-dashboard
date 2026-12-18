@@ -1,31 +1,18 @@
+import { configMiddleware } from '#lib/config/middleware'
+import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { defaultServiceApiClient } from '#lib/utils/api'
 import { createLoggingMiddleware } from '#lib/utils/logger'
 import { queryOptions } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
+import type { drydockOptions } from './schema'
 import { drydockResponseSchema, getMetrics, sortBySeverity } from './utils'
 
 export type DrydockApiError = { error: string }
 export type DrydockQueryError = DrydockApiError | Error
 
-const requestSchema = z.object({
-	baseUrl: z.url(),
-	auth: z
-		.union([
-			z.strictObject({
-				username: z.string(),
-				password: z.string(),
-			}),
-			z.strictObject({
-				apiKey: z.string(),
-			}),
-		])
-		.optional(),
-})
-type DrydockRequest = z.infer<typeof requestSchema>
-
-const getHeaders = (auth: DrydockRequest['auth']) => {
+const getHeaders = (auth: z.infer<typeof drydockOptions>['options']['auth']) => {
 	if (auth == null) return undefined
 
 	const authorization =
@@ -37,9 +24,12 @@ const getHeaders = (auth: DrydockRequest['auth']) => {
 }
 
 const fetchDrydockData = createServerFn({ method: 'GET' })
-	.middleware([createLoggingMiddleware(['widget', 'drydock'])])
-	.inputValidator(requestSchema)
-	.handler(async ({ data: { baseUrl, auth } }) => {
+	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'drydock'])])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { url: baseUrl, auth },
+		} = resolveWidget(config.widgets, data, 'drydock')
 		const { signal } = getRequest()
 		const response = await defaultServiceApiClient.get('api/v1/containers', {
 			prefixUrl: baseUrl,
@@ -58,9 +48,12 @@ const fetchDrydockData = createServerFn({ method: 'GET' })
 	})
 
 export const refreshDrydockData = createServerFn({ method: 'POST' })
-	.middleware([createLoggingMiddleware(['widget', 'drydock', 'refresh'])])
-	.inputValidator(requestSchema)
-	.handler(async ({ data: { baseUrl, auth } }) => {
+	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'drydock', 'refresh'])])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { url: baseUrl, auth },
+		} = resolveWidget(config.widgets, data, 'drydock')
 		const { signal } = getRequest()
 		const response = await defaultServiceApiClient.post('api/v1/containers/watch', {
 			prefixUrl: baseUrl,
@@ -72,16 +65,9 @@ export const refreshDrydockData = createServerFn({ method: 'POST' })
 		if (!response.ok) throw await response.json<DrydockApiError>()
 	})
 
-export const drydockDataQuery = (baseUrl: string, refreshInterval: number, auth?: DrydockRequest['auth']) =>
+export const drydockDataQuery = (widgetRef: WidgetReference, refreshInterval: number) =>
 	queryOptions<Awaited<ReturnType<typeof fetchDrydockData>>, DrydockQueryError>({
-		queryKey: [
-			'drydockData',
-			{
-				baseUrl,
-				refreshInterval,
-				username: auth != null && 'username' in auth ? auth.username : undefined,
-			},
-		] as const,
-		queryFn: ({ signal }) => fetchDrydockData({ data: { baseUrl, auth }, signal }),
+		queryKey: ['drydockData', widgetRef] as const,
+		queryFn: ({ signal }) => fetchDrydockData({ data: widgetRef, signal }),
 		refetchInterval: refreshInterval,
 	})

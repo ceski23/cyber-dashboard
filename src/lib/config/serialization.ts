@@ -1,5 +1,13 @@
 import { ConfigError } from '#lib/config/configError'
 import { createSerializationAdapter } from '@tanstack/react-router'
+import { StaleDashboardConfigError } from './staleConfig'
+
+export const staleDashboardConfigErrorAdapter = createSerializationAdapter({
+	key: 'StaleDashboardConfigError',
+	test: (value): value is StaleDashboardConfigError => value instanceof StaleDashboardConfigError,
+	toSerializable: () => null,
+	fromSerializable: () => new StaleDashboardConfigError(),
+})
 
 export const configErrorAdapter = createSerializationAdapter({
 	key: 'ConfigError',

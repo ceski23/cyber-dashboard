@@ -82,6 +82,10 @@ const config = defineConfig({
 				codeSplitting: {
 					groups: [
 						{
+							name: 'schemas',
+							test: /[\\/]src[\\/].*[\\/]schema\.ts$/,
+						},
+						{
 							name: 'vendor',
 							test: /node_modules/,
 							entriesAware: true,

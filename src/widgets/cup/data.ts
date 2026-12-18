@@ -1,3 +1,5 @@
+import { configMiddleware } from '#lib/config/middleware'
+import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { defaultServiceApiClient } from '#lib/utils/api'
 import { createLoggingMiddleware } from '#lib/utils/logger'
 import { queryOptions } from '@tanstack/react-query'
@@ -44,27 +46,24 @@ const cupResponseSchema = z.object({
 export type CupImage = z.infer<typeof cupImageSchema>
 
 export const fetchCupData = createServerFn({ method: 'GET' })
-	.middleware([createLoggingMiddleware(['widget', 'cup'])])
-	.inputValidator(
-		z.object({
-			baseUrl: z.string(),
-		}),
-	)
-	.handler(async ({ data: { baseUrl } }) => {
+	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'cup'])])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { url: baseUrl },
+		} = resolveWidget(config.widgets, data, 'cup')
 		const { signal } = getRequest()
 		const raw = await defaultServiceApiClient.get('api/v3/json', { prefixUrl: baseUrl, signal }).json()
 		return cupResponseSchema.parse(raw)
 	})
 
 export const refreshCupData = createServerFn({ method: 'GET' })
-	.middleware([createLoggingMiddleware(['widget', 'cup', 'refresh'])])
-	.inputValidator(
-		z.object({
-			baseUrl: z.string(),
-			auth: z.object({ username: z.string(), password: z.string() }).optional(),
-		}),
-	)
-	.handler(async ({ data: { baseUrl } }) => {
+	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'cup', 'refresh'])])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { url: baseUrl },
+		} = resolveWidget(config.widgets, data, 'cup')
 		const { signal } = getRequest()
 		await defaultServiceApiClient.get('api/v3/refresh', {
 			prefixUrl: baseUrl,
@@ -73,9 +72,9 @@ export const refreshCupData = createServerFn({ method: 'GET' })
 		})
 	})
 
-export const cupDataQuery = (baseUrl: string, refreshInterval: number) =>
+export const cupDataQuery = (widgetRef: WidgetReference, refreshInterval: number) =>
 	queryOptions({
-		queryKey: ['cupData', { baseUrl, refreshInterval }] as const,
-		queryFn: ({ signal }) => fetchCupData({ data: { baseUrl }, signal }),
+		queryKey: ['cupData', widgetRef] as const,
+		queryFn: ({ signal }) => fetchCupData({ data: widgetRef, signal }),
 		refetchInterval: refreshInterval,
 	})

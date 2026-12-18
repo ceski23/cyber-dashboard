@@ -1,5 +1,7 @@
 import { Card } from '#components/card'
 import { createTypedChart } from '#components/charts'
+import { configMiddleware } from '#lib/config/middleware'
+import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { vars } from '#theme.css'
 import { experimental_streamedQuery, queryOptions, useQuery } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
@@ -9,7 +11,6 @@ import { isNotNil } from 'es-toolkit'
 import { CpuIcon } from 'lucide-react'
 import { CircularBuffer } from 'mnemonist'
 import { OSUtils } from 'node-os-utils'
-import z from 'zod'
 import { defineWidget } from '../helpers'
 import { cpuLoadOptions } from './schema'
 import { loadVar, styles } from './style.css'
@@ -23,12 +24,12 @@ export type CpuData = {
 const ITEMS_LIMIT = 10
 
 export const streamCpuData = createServerFn({ method: 'GET' })
-	.inputValidator(
-		z.object({
-			interval: z.number().min(1000).default(5000),
-		}),
-	)
-	.handler(async function* ({ data: { interval } }) {
+	.middleware([configMiddleware])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async function* ({ data, context: { config } }) {
+		const {
+			options: { refreshInterval: interval },
+		} = resolveWidget(config.widgets, data, 'cpu-load')
 		const { signal } = getRequest()
 		const cache = new CircularBuffer<CpuData>(Array, ITEMS_LIMIT)
 		const osutils = new OSUtils({
@@ -70,13 +71,13 @@ const initialCpuData: CpuData = {
 	timestamp: Date.now(),
 }
 
-const streamCpuDataQuery = (refreshInterval: number) =>
+const streamCpuDataQuery = (widgetRef: WidgetReference) =>
 	queryOptions({
-		queryKey: ['cpuData', { refreshInterval }] as const,
+		queryKey: ['cpuData', widgetRef] as const,
 		queryFn: experimental_streamedQuery({
 			initialValue: [initialCpuData],
 			reducer: (_, chunk: CpuData[]) => chunk.filter(Boolean),
-			streamFn: ({ signal }) => streamCpuData({ signal, data: { interval: refreshInterval } }),
+			streamFn: ({ signal }) => streamCpuData({ signal, data: widgetRef }),
 		}),
 		select: (data: CpuData[]) => [initialCpuData, ...data].slice(-ITEMS_LIMIT),
 	})
@@ -84,8 +85,9 @@ const streamCpuDataQuery = (refreshInterval: number) =>
 export const cpuLoad = defineWidget({
 	type: 'cpu-load',
 	optionsSchema: cpuLoadOptions,
-	Component: ({ options: { refreshInterval, showGraph }, columns }) => {
-		const { data, error } = useQuery(streamCpuDataQuery(refreshInterval))
+	publicOptions: ({ showGraph }) => ({ showGraph }),
+	Component: ({ options: { showGraph }, columns, widgetRef }) => {
+		const { data, error } = useQuery(streamCpuDataQuery(widgetRef))
 		const currentLoad = data?.at(-1)?.usage ?? 0
 		const currentLoadPercent = currentLoad
 			.toLocaleString(undefined, { maximumFractionDigits: 0, style: 'percent' })

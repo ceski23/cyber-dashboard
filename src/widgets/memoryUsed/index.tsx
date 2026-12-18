@@ -1,5 +1,7 @@
 import { Card } from '#components/card'
 import { createTypedChart } from '#components/charts'
+import { configMiddleware } from '#lib/config/middleware'
+import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { vars } from '#theme.css'
 import { experimental_streamedQuery, queryOptions, useQuery } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
@@ -10,7 +12,6 @@ import { MemoryStickIcon } from 'lucide-react'
 import { CircularBuffer } from 'mnemonist'
 import { OSUtils } from 'node-os-utils'
 import prettyBytes from 'pretty-bytes'
-import z from 'zod'
 import { defineWidget } from '../helpers'
 import { memoryUsedOptions } from './schema'
 import { memoryVar, styles } from './style.css'
@@ -24,12 +25,12 @@ export type MemoryData = {
 const ITEMS_LIMIT = 10
 
 export const streamMemoryData = createServerFn({ method: 'GET' })
-	.inputValidator(
-		z.object({
-			interval: z.number().min(1000).default(5000),
-		}),
-	)
-	.handler(async function* ({ data: { interval } }) {
+	.middleware([configMiddleware])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async function* ({ data, context: { config } }) {
+		const {
+			options: { refreshInterval: interval },
+		} = resolveWidget(config.widgets, data, 'memory-used')
 		const { signal } = getRequest()
 		const cache = new CircularBuffer<MemoryData>(Array, ITEMS_LIMIT)
 		const osutils = new OSUtils({
@@ -60,13 +61,13 @@ const TypedChart = createTypedChart<{ usage: number; timestamp: number }>()
 
 const initialMemoryData: MemoryData = { used: 0, total: 0, timestamp: Date.now() }
 
-const streamMemoryDataQuery = (refreshInterval: number) =>
+const streamMemoryDataQuery = (widgetRef: WidgetReference) =>
 	queryOptions({
-		queryKey: ['memoryData', { refreshInterval }] as const,
+		queryKey: ['memoryData', widgetRef] as const,
 		queryFn: experimental_streamedQuery({
 			initialValue: new Array<MemoryData>(),
 			reducer: (_, chunk: MemoryData[]) => chunk.filter(Boolean),
-			streamFn: ({ signal }) => streamMemoryData({ signal, data: { interval: refreshInterval } }),
+			streamFn: ({ signal }) => streamMemoryData({ signal, data: widgetRef }),
 		}),
 		select: (data: MemoryData[]) => [initialMemoryData, ...data].slice(-ITEMS_LIMIT),
 	})
@@ -74,8 +75,9 @@ const streamMemoryDataQuery = (refreshInterval: number) =>
 export const memoryUsed = defineWidget({
 	type: 'memory-used',
 	optionsSchema: memoryUsedOptions,
-	Component: ({ options: { refreshInterval, showGraph }, columns }) => {
-		const { data, error } = useQuery(streamMemoryDataQuery(refreshInterval))
+	publicOptions: ({ showGraph }) => ({ showGraph }),
+	Component: ({ options: { showGraph }, columns, widgetRef }) => {
+		const { data, error } = useQuery(streamMemoryDataQuery(widgetRef))
 		const currentUsed = ((data?.at(-1)?.used ?? 0) / 1024) * 1000
 		const currentTotal = ((data?.at(-1)?.total ?? 0) / 1024) * 1000
 		const usageFraction = currentTotal === 0 ? 0 : currentUsed / currentTotal

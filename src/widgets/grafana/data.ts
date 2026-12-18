@@ -1,3 +1,5 @@
+import { configMiddleware } from '#lib/config/middleware'
+import { resolveWidget, widgetReferenceSchema, type WidgetReference } from '#lib/config/widgetReference'
 import { defaultServiceApiClient } from '#lib/utils/api'
 import { createLoggingMiddleware } from '#lib/utils/logger'
 import { queryOptions } from '@tanstack/react-query'
@@ -19,22 +21,12 @@ const grafanaResponseSchema = z.object({
 })
 
 const fetchGrafanaData = createServerFn({ method: 'GET' })
-	.middleware([createLoggingMiddleware(['widget', 'grafana'])])
-	.inputValidator(
-		z.object({
-			grafanaUrl: z.string(),
-			datasourceUid: z.string(),
-			token: z.string().optional(),
-			queries: z.array(
-				z.object({
-					query: z.string(),
-					label: z.string(),
-					unit: z.string().optional(),
-				}),
-			),
-		}),
-	)
-	.handler(async ({ data: { grafanaUrl, datasourceUid, token, queries } }) => {
+	.middleware([configMiddleware, createLoggingMiddleware(['widget', 'grafana'])])
+	.inputValidator(widgetReferenceSchema)
+	.handler(async ({ data, context: { config } }) => {
+		const {
+			options: { grafanaUrl, datasourceUid, token, queries },
+		} = resolveWidget(config.widgets, data, 'grafana')
 		const { signal } = getRequest()
 		const apiClient = defaultServiceApiClient.extend({
 			prefixUrl: grafanaUrl,
@@ -54,7 +46,6 @@ const fetchGrafanaData = createServerFn({ method: 'GET' })
 
 				if (firstResult === undefined) {
 					return {
-						query,
 						label,
 						unit,
 						value: null,
@@ -65,7 +56,6 @@ const fetchGrafanaData = createServerFn({ method: 'GET' })
 				const numericValue = Number.parseFloat(rawValue)
 
 				return {
-					query,
 					label,
 					unit,
 					value: Number.isNaN(numericValue) ? null : numericValue,
@@ -76,15 +66,9 @@ const fetchGrafanaData = createServerFn({ method: 'GET' })
 		return results
 	})
 
-export const grafanaDataQuery = (
-	grafanaUrl: string,
-	datasourceUid: string,
-	token: string | undefined,
-	queries: Array<{ query: string; label: string; unit?: string }>,
-	refreshInterval: number,
-) =>
+export const grafanaDataQuery = (widgetRef: WidgetReference, refreshInterval: number) =>
 	queryOptions({
-		queryKey: ['grafanaData', { grafanaUrl, datasourceUid, queries, refreshInterval }] as const,
-		queryFn: ({ signal }) => fetchGrafanaData({ data: { grafanaUrl, datasourceUid, token, queries }, signal }),
+		queryKey: ['grafanaData', widgetRef] as const,
+		queryFn: ({ signal }) => fetchGrafanaData({ data: widgetRef, signal }),
 		refetchInterval: refreshInterval,
 	})

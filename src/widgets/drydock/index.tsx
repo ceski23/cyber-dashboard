@@ -125,15 +125,21 @@ const SecurityIssues = ({ affected }: SecurityIssuesProps) => {
 export const drydockWidget = defineWidget({
 	type: 'drydock',
 	optionsSchema: drydockOptions,
-	loader: async (queryClient, { url, refreshInterval, auth }) => {
-		await queryClient.prefetchQuery(drydockDataQuery(url, refreshInterval, auth))
+	publicOptions: ({ name, url, showSecurity, refreshInterval }) => ({
+		name,
+		url,
+		showSecurity,
+		refreshInterval,
+	}),
+	loader: async (queryClient, { refreshInterval }, widgetRef) => {
+		await queryClient.prefetchQuery(drydockDataQuery(widgetRef, refreshInterval))
 	},
-	Component: ({ options: { name, url, refreshInterval, auth, showSecurity }, columns }) => {
+	Component: ({ options: { name, url, refreshInterval, showSecurity }, columns, widgetRef }) => {
 		const queryClient = useQueryClient()
-		const query = useQuery(drydockDataQuery(url, refreshInterval, auth))
+		const query = useQuery(drydockDataQuery(widgetRef, refreshInterval))
 		const refresh = useMutation<void, DrydockQueryError>({
-			mutationFn: () => refreshDrydockData({ data: { baseUrl: url, auth } }),
-			onSuccess: () => queryClient.invalidateQueries(drydockDataQuery(url, refreshInterval, auth)),
+			mutationFn: () => refreshDrydockData({ data: widgetRef }),
+			onSuccess: () => queryClient.invalidateQueries(drydockDataQuery(widgetRef, refreshInterval)),
 		})
 
 		if (query.error) {

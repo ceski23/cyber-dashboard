@@ -14,6 +14,7 @@ import { getAqiInfo } from './utils'
 export const openMeteoAirQuality = defineWidget({
 	type: 'open-meteo-air-quality',
 	optionsSchema: openMeteoAirQualityOptions,
+	publicOptions: ({ location }) => ({ location }),
 	loader: async (queryClient, { location }) => {
 		if (location === 'auto' && typeof window === 'undefined') return
 

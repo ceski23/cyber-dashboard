@@ -36,13 +36,18 @@ const formatValue = (value: number, unit: string | undefined): string => {
 export const grafana = defineWidget({
 	type: 'grafana',
 	optionsSchema: grafanaOptions,
-	loader: async (queryClient, { grafanaUrl, datasourceUid, token, queries, refreshInterval }) => {
-		await queryClient.prefetchQuery(grafanaDataQuery(grafanaUrl, datasourceUid, token, queries, refreshInterval))
+	publicOptions: ({ name, grafanaUrl, icon, queries, refreshInterval }) => ({
+		name,
+		grafanaUrl,
+		icon,
+		queryCount: queries.length,
+		refreshInterval,
+	}),
+	loader: async (queryClient, { refreshInterval }, widgetRef) => {
+		await queryClient.prefetchQuery(grafanaDataQuery(widgetRef, refreshInterval))
 	},
-	Component: ({ options: { name, grafanaUrl, datasourceUid, token, icon, queries, refreshInterval }, columns }) => {
-		const { data, isLoading, error } = useQuery(
-			grafanaDataQuery(grafanaUrl, datasourceUid, token, queries, refreshInterval),
-		)
+	Component: ({ options: { name, grafanaUrl, icon, queryCount, refreshInterval }, columns, widgetRef }) => {
+		const { data, isLoading, error } = useQuery(grafanaDataQuery(widgetRef, refreshInterval))
 
 		if (error) throw new Error(`Failed to load Grafana query data: ${error.message}`)
 
@@ -74,11 +79,11 @@ export const grafana = defineWidget({
 				/>
 
 				<Stat.Row
-					columns={queries.length}
+					columns={queryCount}
 					className={styles.statsRow}
 				>
 					{isLoading
-						? Array.from({ length: queries.length }, (_, skeletonIdx) => (
+						? Array.from({ length: queryCount }, (_, skeletonIdx) => (
 								<Skeleton
 									key={skeletonIdx}
 									borderRadius={vars.radius.lg}
