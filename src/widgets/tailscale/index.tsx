@@ -6,7 +6,7 @@ import { Skeleton } from '#components/skeleton'
 import { Stat } from '#components/stat'
 import { StyledTooltip } from '#components/tooltip'
 import { useQuery } from '@tanstack/react-query'
-import { format, formatDistanceToNow } from 'date-fns'
+import { format, intlFormatDistance } from 'date-fns'
 import { isNotNil } from 'es-toolkit'
 import { match } from 'ts-pattern'
 import { AdaptiveIcon } from '../../components/AdaptiveIcon'
@@ -20,6 +20,8 @@ const TAILSCALE_ICON_URL = {
 	light: 'https://cdn.jsdelivr.net/gh/selfhst/icons/svg/tailscale-dark.svg',
 }
 const TAILSCALE_ADMIN_URL = 'https://login.tailscale.com/admin/machines'
+
+const formatLastSeen = (date: string) => intlFormatDistance(date, Date.now(), { style: 'narrow', locale: 'en' })
 
 export const tailscaleWidget = defineWidget({
 	type: 'tailscale',
@@ -131,9 +133,10 @@ export const tailscaleWidget = defineWidget({
 							<>
 								{devices.map(device => {
 									const primaryAddress = device.addresses?.at(0)
-									const meta =
-										device.lastSeen != null
-											? formatDistanceToNow(device.lastSeen, { addSuffix: true })
+									const meta = device.connectedToControl
+										? 'Online'
+										: isNotNil(device.lastSeen)
+											? formatLastSeen(device.lastSeen)
 											: 'Never seen'
 
 									return (
@@ -167,7 +170,7 @@ export const tailscaleWidget = defineWidget({
 													))}
 												</span>
 											)}
-											{isNotNil(device.lastSeen) ? (
+											{isNotNil(device.lastSeen) && !device.connectedToControl ? (
 												<StyledTooltip content={format(device.lastSeen, 'PPPPpppp')}>
 													<span className={styles.deviceMeta}>{meta}</span>
 												</StyledTooltip>
